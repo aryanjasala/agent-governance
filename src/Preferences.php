@@ -131,7 +131,7 @@ final class Preferences implements Service {
 		$rows  = array(
 			'email'    => __( 'Email me when an agent call is held for approval', 'agent-governance' ),
 			'reminder' => __( 'Email me before a waiting request expires', 'agent-governance' ),
-			'notice'   => __( 'Show a notice in wp-admin while requests wait', 'agent-governance' ),
+			'notice'   => __( 'Show the number of waiting requests in the toolbar', 'agent-governance' ),
 		);
 
 		echo '<h2 id="agent-governance-notifications">' . esc_html__( 'Agent approval notifications', 'agent-governance' ) . '</h2>';

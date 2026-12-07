@@ -19,12 +19,14 @@
 <p align="center">Hold risky AI agent actions until a person approves them, see exactly what they would change, and roll back an agent's session.</p>
 
 <p align="center">
-  <img src=".github/media/demo.gif" alt="An agent's page edit held for approval: the notice, the before and after preview, Approve and run, and the activity log" width="880">
+  <img src=".github/media/demo.gif" alt="An agent's page edit held for approval: the waiting count, the before and after preview, Approve and run, and the activity log" width="880">
 </p>
 
 ---
 
 AI agents now work on WordPress through the Abilities API, the MCP adapter and application passwords. You can already limit which abilities an agent may call. What is missing is a person in the loop. Agent Governance holds risky agent calls until someone approves them, shows exactly what each one would change, logs every call, and rolls back what an agent did in a session.
+
+It governs agents and adds no way in: no abilities and no REST routes of its own. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the capability, or with WP-CLI on the server.
 
 > [!NOTE]
 > Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
@@ -32,9 +34,9 @@ AI agents now work on WordPress through the Abilities API, the MCP adapter and a
 ## Features
 
 - **Knows which calls are agents**: the MCP adapter (HTTP and `wp mcp-adapter serve`) and REST requests signed in with an application password, the Abilities REST API included. Each application password is its own agent. A person in wp-admin is never held, even when a screen runs abilities
-- **Approval queue**: risky calls get HTTP 202 and a request ID, and wait. The agent polls `agent-governance/get-request` for the outcome and the result. Approvers find them under **Tools > AI Agents**
+- **Approval queue**: risky calls get HTTP 202 and a request ID, and wait. If a person approves one, it runs then. Approvers find them under **Tools > AI Agents**
 - **Dry-run preview**: each field before and after, for posts, pages, terms, users, settings and plugins. Abilities add their own through a filter, and the rest show what the ability says it does
-- **Approve and run** as the user the agent signed in as, or **reject** with a reason the agent sees. Unanswered requests expire after a day. An agent can never approve its own request
+- **Approve and run** as the user the agent signed in as, or **reject** with a reason the agent sees. Unanswered requests expire after a day. An agent can never approve or reject a request, and a REST call that would switch Agent Governance off always waits for a person
 - **Policies** per agent, user, role or for every agent, with `*` patterns on abilities and REST routes: allow, deny or hold for approval
 - **Rate limit** per agent with a `Retry-After` header, and a **Pause** button that refuses every agent write while reads keep working
 - **Audit log** of every call with the input (secrets removed), outcome and timing, grouped into **sessions**. Calls another plugin refused, such as Site Read-Only Mode during a freeze, are in it too
@@ -45,10 +47,10 @@ AI agents now work on WordPress through the Abilities API, the MCP adapter and a
 - **Suggested rules**: when you approve the same kind of call from an agent five times and never reject it, the queue offers an allow rule with the replay result. You accept it, and can undo it
 - **Approvers only see what they could open**: a preview, input or result is hidden, and deciding is refused, when the approver could not edit the post, term or user the call touches
 - **Signed evidence**: download a session as a JSON file with its calls, decisions, approvers and timings, signed by the site, and check it later with WP-CLI
-- **Approvals where people are**: an email and a webhook message (JSON or Slack format) for each waiting request, with what it would change and a link. A burst is grouped into one message, a reminder goes out before a request expires, and each person sets their own email, reminder and notice. Nobody can approve from a link: wp-admin asks you to sign in and confirm
-- **Admin bar, menu, notice and tab title** show how many requests wait for the signed-in person to decide: only requests on things they could open, so one approver never reads a number, or a title, that belongs to another. The tab title follows the queue without a reload, and the admin bar item stays on phones as an icon
-- **Never without an approver**: if a role clean-up takes the approver capability off every role, administrators still approve, and a notice gives it back in one click
-- **Privacy** export and erase, **WP-CLI** for everything, abilities, and a **Site Health** check
+- **Approvals where people are**: an email and a webhook message (JSON or Slack format) for each waiting request, with what it would change and a link. A burst is grouped into one message, a reminder goes out before a request expires, and each person sets their own email, reminder and toolbar count. Nobody can approve from a link: wp-admin asks you to sign in and confirm
+- **Toolbar, menu and tab title** show how many requests wait for the signed-in person to decide: only requests on things they could open, so one approver never reads a number, or a title, that belongs to another. The tab title follows the queue without a reload, and the admin bar item stays on phones as an icon
+- **Never without an approver**: if a role clean-up takes the approver capability off every role, administrators still approve, and a notice on the plugin's screen gives it back in one click
+- **Privacy** export and erase, **WP-CLI** for everything, and a **Site Health** check
 
 ## Install
 
@@ -102,7 +104,7 @@ wp agent-governance rollback 6f0c2f8e-0a3e-4f53-9d1c-0d6a1f1c4b8a --dry-run
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | How calls are classified and decided, held requests, previews, rollback, hooks, abilities, WP-CLI, data and privacy |
+| [Reference](docs/REFERENCE.md) | How calls are classified and decided, held requests, previews, rollback, hooks, WP-CLI, data and privacy |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |
@@ -131,13 +133,12 @@ src/
 ├── Changes.php           post changes per agent call
 ├── PostIndex.php         from a post to the calls that changed it
 ├── Rollback.php          session rollback, and undo for one post
-├── Editor.php            the editor panel's REST routes
+├── Editor.php            the editor panel and its wp-admin actions
 ├── SessionSignals.php    expires requests on Axle Sessions reports
 ├── Redactor.php          secrets out, size caps
-├── Notifier.php          email and notice to approvers
+├── Notifier.php          email, webhook and toolbar count for approvers
 ├── Cleanup.php           the hourly clean-up
 ├── Privacy.php           export, erase and policy text
-├── Abilities.php         abilities for agents and approvers
 ├── Admin/                Tools > AI Agents
 ├── Health/SiteHealth.php the Site Health check
 └── Cli/Command.php       wp agent-governance

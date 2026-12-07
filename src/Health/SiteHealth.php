@@ -94,7 +94,7 @@ final class SiteHealth implements Service {
 				__( 'No role can approve agent calls', 'agent-governance' ),
 				sprintf(
 					/* translators: 1: capability name, 2: fallback capability name. */
-					__( 'No role has the %1$s capability any more, for example because a role clean-up removed it. Until a role has it again, anyone with the %2$s capability approves held agent calls. Give it back from the notice in wp-admin or with wp agent-governance restore-capability.', 'agent-governance' ),
+					__( 'No role has the %1$s capability any more, for example because a role clean-up removed it. Until a role has it again, anyone with the %2$s capability approves held agent calls. Give it back from the notice on Tools > AI Agents or with wp agent-governance restore-capability.', 'agent-governance' ),
 					Notifier::capability(),
 					Capability::fallback()
 				),

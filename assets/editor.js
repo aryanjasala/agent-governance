@@ -30,10 +30,22 @@
 	const Button = components.Button;
 	const Spinner = components.Spinner;
 	const Panel = ( wp.editor && wp.editor.PluginDocumentSettingPanel ) || ( wp.editPost && wp.editPost.PluginDocumentSettingPanel );
-	const base = ( window.agentGovernanceEditor && window.agentGovernanceEditor.base ) || '/agent-governance/v1';
+	const config = window.agentGovernanceEditor || {};
 
-	if ( ! Panel ) {
+	if ( ! Panel || ! config.ajaxUrl || ! config.actions ) {
 		return;
+	}
+
+	/** Posts to one of the panel's wp-admin actions, with the panel's nonce. */
+	function call( action, fields ) {
+		const body = new window.FormData();
+		body.append( 'action', config.actions[ action ] );
+		body.append( '_ajax_nonce', config.nonce || '' );
+		Object.keys( fields ).forEach( function ( key ) {
+			body.append( key, String( fields[ key ] ) );
+		} );
+
+		return wp.apiFetch( { url: config.ajaxUrl, method: 'POST', body: body } );
 	}
 
 	function speak( text ) {
@@ -46,19 +58,19 @@
 	function Diff( props ) {
 		return el(
 			'div',
-			{ className: 'agg-editor-diff' },
-			el( 'strong', { className: 'agg-editor-diff__field' }, props.field ),
+			{ className: 'agent-governance-editor-diff' },
+			el( 'strong', { className: 'agent-governance-editor-diff__field' }, props.field ),
 			el(
 				'div',
-				{ className: 'agg-editor-diff__side agg-editor-diff__side--before' },
-				el( 'span', { className: 'agg-editor-diff__label' }, __( 'Before', 'agent-governance' ) ),
-				el( 'div', { className: 'agg-editor-diff__text', dir: 'auto' }, props.before || __( '(empty)', 'agent-governance' ) )
+				{ className: 'agent-governance-editor-diff__side agent-governance-editor-diff__side--before' },
+				el( 'span', { className: 'agent-governance-editor-diff__label' }, __( 'Before', 'agent-governance' ) ),
+				el( 'div', { className: 'agent-governance-editor-diff__text', dir: 'auto' }, props.before || __( '(empty)', 'agent-governance' ) )
 			),
 			el(
 				'div',
-				{ className: 'agg-editor-diff__side agg-editor-diff__side--after' },
-				el( 'span', { className: 'agg-editor-diff__label' }, __( 'After', 'agent-governance' ) ),
-				el( 'div', { className: 'agg-editor-diff__text', dir: 'auto' }, props.after || __( '(empty)', 'agent-governance' ) )
+				{ className: 'agent-governance-editor-diff__side agent-governance-editor-diff__side--after' },
+				el( 'span', { className: 'agent-governance-editor-diff__label' }, __( 'After', 'agent-governance' ) ),
+				el( 'div', { className: 'agent-governance-editor-diff__text', dir: 'auto' }, props.after || __( '(empty)', 'agent-governance' ) )
 			)
 		);
 	}
@@ -66,7 +78,7 @@
 	function Fields( props ) {
 		return el(
 			'div',
-			{ className: 'agg-editor-fields' },
+			{ className: 'agent-governance-editor-fields' },
 			props.fields.map( function ( f, i ) {
 				return el( Diff, { key: i, field: f.field, before: f.before, after: f.after } );
 			} )
@@ -90,11 +102,7 @@
 		function undo( force ) {
 			busy[ 1 ]( true );
 			error[ 1 ]( '' );
-			wp.apiFetch( {
-				path: base + '/posts/' + props.postId + '/undo',
-				method: 'POST',
-				data: { log_id: change.log_id, force: !! force },
-			} ).then(
+			call( 'undo', { post_id: props.postId, log_id: change.log_id, force: force ? 1 : 0 } ).then(
 				function ( result ) {
 					busy[ 1 ]( false );
 					confirm[ 1 ]( false );
@@ -125,7 +133,7 @@
 		if ( change.undone ) {
 			return el(
 				'div',
-				{ className: 'agg-editor-change' },
+				{ className: 'agent-governance-editor-change' },
 				/* translators: 1: agent name, 2: time such as "2 hours ago". */
 				el( 'p', null, sprintf( __( 'The change by %1$s was undone %2$s. Reload the editor if it still shows the old version.', 'agent-governance' ), change.agent, change.undone_ago ) )
 			);
@@ -133,12 +141,12 @@
 
 		return el(
 			'div',
-			{ className: 'agg-editor-change' },
-			el( 'p', { className: 'agg-editor-change__line' }, heading ),
+			{ className: 'agent-governance-editor-change' },
+			el( 'p', { className: 'agent-governance-editor-change__line' }, heading ),
 			change.edited_since || stale[ 0 ]
 				? el(
 					'div',
-					{ className: 'agg-editor-warning', role: 'note' },
+					{ className: 'agent-governance-editor-warning', role: 'note' },
 					__( 'Somebody saved this post after the agent changed it. Undoing now would also remove their changes. What the post is now stays in its revisions.', 'agent-governance' )
 				)
 				: null,
@@ -159,24 +167,24 @@
 					),
 					view[ 0 ]
 						? 'created' === change.action
-							? el( 'p', { className: 'agg-editor-note' }, __( 'The agent created this post. Undo moves it to the trash.', 'agent-governance' ) )
+							? el( 'p', { className: 'agent-governance-editor-note' }, __( 'The agent created this post. Undo moves it to the trash.', 'agent-governance' ) )
 							: el( Fields, { fields: change.fields } )
 						: null
 				)
 				: null,
-			change.note ? el( 'p', { className: 'agg-editor-note' }, change.note ) : null,
-			error[ 0 ] ? el( 'p', { className: 'agg-editor-error', role: 'alert' }, error[ 0 ] ) : null,
+			change.note ? el( 'p', { className: 'agent-governance-editor-note' }, change.note ) : null,
+			error[ 0 ] ? el( 'p', { className: 'agent-governance-editor-error', role: 'alert' }, error[ 0 ] ) : null,
 			change.can_undo
 				? el(
 					'div',
-					{ className: 'agg-editor-actions' },
+					{ className: 'agent-governance-editor-actions' },
 					dirty
-						? el( 'p', { className: 'agg-editor-note' }, __( 'Save your changes first. Undoing while the editor holds unsaved edits would let the next save bring the agent’s version back.', 'agent-governance' ) )
+						? el( 'p', { className: 'agent-governance-editor-note' }, __( 'Save your changes first. Undoing while the editor holds unsaved edits would let the next save bring the agent’s version back.', 'agent-governance' ) )
 						: null,
 					confirm[ 0 ] || stale[ 0 ] || change.edited_since
 						? el(
 							'div',
-							{ className: 'agg-editor-confirm', role: 'group', 'aria-label': __( 'Confirm undo', 'agent-governance' ) },
+							{ className: 'agent-governance-editor-confirm', role: 'group', 'aria-label': __( 'Confirm undo', 'agent-governance' ) },
 							el( 'p', null, 'created' === change.action
 								? __( 'Move this post to the trash?', 'agent-governance' )
 								: __( 'Put this post back as it was before the agent changed it?', 'agent-governance' ) ),
@@ -234,11 +242,7 @@
 		function decide( decision ) {
 			busy[ 1 ]( true );
 			error[ 1 ]( '' );
-			wp.apiFetch( {
-				path: base + '/requests/' + request.id + '/decide',
-				method: 'POST',
-				data: { decision: decision, reason: reason[ 0 ] },
-			} ).then(
+			call( 'decide', { request_id: request.id, decision: decision, reason: reason[ 0 ] } ).then(
 				function ( result ) {
 					busy[ 1 ]( false );
 					mode[ 1 ]( '' );
@@ -258,20 +262,20 @@
 
 		return el(
 			'div',
-			{ className: 'agg-editor-held' },
+			{ className: 'agent-governance-editor-held' },
 			/* translators: 1: agent name, 2: time such as "2 hours ago". */
-			el( 'p', { className: 'agg-editor-change__line' }, sprintf( __( '%1$s asked to change this post %2$s. It waits for approval.', 'agent-governance' ), request.agent, request.ago ) ),
+			el( 'p', { className: 'agent-governance-editor-change__line' }, sprintf( __( '%1$s asked to change this post %2$s. It waits for approval.', 'agent-governance' ), request.agent, request.ago ) ),
 			request.summary ? el( 'p', null, request.summary ) : null,
 			request.fields.length ? el( Fields, { fields: request.fields } ) : null,
 			el( 'p', null, el( 'a', { href: request.url }, __( 'Open the full request', 'agent-governance' ) ) ),
-			error[ 0 ] ? el( 'p', { className: 'agg-editor-error', role: 'alert' }, error[ 0 ] ) : null,
+			error[ 0 ] ? el( 'p', { className: 'agent-governance-editor-error', role: 'alert' }, error[ 0 ] ) : null,
 			dirty
-				? el( 'p', { className: 'agg-editor-note' }, __( 'Save your changes first. Approving changes this post, and the next save would overwrite it.', 'agent-governance' ) )
+				? el( 'p', { className: 'agent-governance-editor-note' }, __( 'Save your changes first. Approving changes this post, and the next save would overwrite it.', 'agent-governance' ) )
 				: null,
 			'approve' === mode[ 0 ]
 				? el(
 					'div',
-					{ className: 'agg-editor-confirm', role: 'group', 'aria-label': __( 'Confirm approval', 'agent-governance' ) },
+					{ className: 'agent-governance-editor-confirm', role: 'group', 'aria-label': __( 'Confirm approval', 'agent-governance' ) },
 					el( 'p', null, __( 'Approving runs the call now, as the user the agent signed in as. It cannot be undone from here.', 'agent-governance' ) ),
 					el( Button, { variant: 'primary', isBusy: busy[ 0 ], disabled: busy[ 0 ] || dirty, onClick: function () { decide( 'approve' ); } }, __( 'Approve and run', 'agent-governance' ) ),
 					el( Button, { variant: 'tertiary', disabled: busy[ 0 ], onClick: function () { mode[ 1 ]( '' ); } }, __( 'Cancel', 'agent-governance' ) )
@@ -279,10 +283,10 @@
 				: 'reject' === mode[ 0 ]
 					? el(
 						'div',
-						{ className: 'agg-editor-confirm', role: 'group', 'aria-label': __( 'Confirm rejection', 'agent-governance' ) },
-						el( 'label', { htmlFor: 'agg-editor-reason-' + request.id }, __( 'Reason, shown to the agent', 'agent-governance' ) ),
+						{ className: 'agent-governance-editor-confirm', role: 'group', 'aria-label': __( 'Confirm rejection', 'agent-governance' ) },
+						el( 'label', { htmlFor: 'agent-governance-editor-reason-' + request.id }, __( 'Reason, shown to the agent', 'agent-governance' ) ),
 						el( 'textarea', {
-							id: 'agg-editor-reason-' + request.id,
+							id: 'agent-governance-editor-reason-' + request.id,
 							className: 'components-textarea-control__input',
 							rows: 3,
 							value: reason[ 0 ],
@@ -295,7 +299,7 @@
 					)
 					: el(
 						'div',
-						{ className: 'agg-editor-actions' },
+						{ className: 'agent-governance-editor-actions' },
 						el( Button, { variant: 'primary', disabled: dirty, onClick: function () { mode[ 1 ]( 'approve' ); } }, __( 'Approve', 'agent-governance' ) ),
 						el( Button, { variant: 'secondary', isDestructive: true, onClick: function () { mode[ 1 ]( 'reject' ); } }, __( 'Reject', 'agent-governance' ) )
 					)
@@ -316,7 +320,7 @@
 			if ( ! postId ) {
 				return;
 			}
-			wp.apiFetch( { path: base + '/posts/' + postId } ).then(
+			call( 'state', { post_id: postId } ).then(
 				function ( data ) {
 					state[ 1 ]( data );
 				},
@@ -411,7 +415,7 @@
 
 		return el(
 			Panel,
-			{ name: 'agent-governance', title: title, className: 'agg-editor-panel', initialOpen: true },
+			{ name: 'agent-governance', title: title, className: 'agent-governance-editor-panel', initialOpen: true },
 			state[ 0 ].requests.map( function ( request ) {
 				return el( Held, {
 					key: request.id,
@@ -439,7 +443,7 @@
 			reload[ 0 ]
 				? el(
 					'p',
-					{ className: 'agg-editor-reload' },
+					{ className: 'agent-governance-editor-reload' },
 					el(
 						Button,
 						{

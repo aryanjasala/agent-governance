@@ -1,6 +1,6 @@
 <?php
 /**
- * The WordPress version check.
+ * What the site offers the guards.
  *
  * @package AryanX\Axle\AgentGovernance
  */
@@ -10,69 +10,57 @@ namespace AryanX\Axle\AgentGovernance;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Agent Governance needs the Abilities API, which arrived in WordPress 6.9.
- *
- * WordPress refuses to activate the plugin on older versions because of the
- * "Requires at least" header. This covers the other ways it can end up active
- * there: a downgrade, a database copied to an older install, or an
- * active_plugins option edited by hand. It then loads nothing, says why, and
- * deactivates itself.
+ * Agent Governance guards ability calls through the Abilities API, which
+ * arrived in WordPress 6.9, and sees MCP calls when the MCP adapter plugin is
+ * active. Neither is needed to run: without the Abilities API only REST API
+ * writes are guarded, and without the MCP adapter agents can still connect
+ * with an application password. The plugin's own screen says which is missing.
  */
 final class Requirements {
 
 	public const MIN_WP = '6.9';
 
 	/**
-	 * Whether this WordPress can run the plugin.
+	 * Whether the Abilities API is loaded, so ability calls can be guarded.
 	 *
-	 * @param string|null $version WordPress version, or null for the running one.
 	 * @return bool
 	 */
-	public static function met( ?string $version = null ): bool {
-		$version = null === $version ? (string) get_bloginfo( 'version' ) : $version;
-
-		return version_compare( $version, self::MIN_WP, '>=' ) && function_exists( 'wp_register_ability' );
+	public static function abilities_api(): bool {
+		return function_exists( 'wp_register_ability' );
 	}
 
 	/**
-	 * Shows the notice and deactivates the plugin on the next admin request.
+	 * Whether the MCP adapter plugin is active.
+	 *
+	 * @return bool
 	 */
-	public static function fail(): void {
-		add_action( 'admin_notices', array( self::class, 'notice' ) );
-		add_action( 'network_admin_notices', array( self::class, 'notice' ) );
-		add_action( 'admin_init', array( self::class, 'deactivate' ) );
+	public static function mcp_adapter(): bool {
+		$active = class_exists( 'WP\\MCP\\Core\\McpAdapter' ) || did_action( 'mcp_adapter_init' ) > 0;
+
+		/**
+		 * Filters whether Agent Governance treats the MCP adapter as active.
+		 *
+		 * @param bool $active Default true when the adapter's main class is loaded.
+		 */
+		return (bool) apply_filters( 'agent_governance_mcp_adapter_active', $active );
 	}
 
 	/**
-	 * Deactivates the plugin, on the network too when it was network activated.
+	 * The warning for the plugin's own screen when ability calls cannot be
+	 * guarded. Empty when the Abilities API is there.
+	 *
+	 * @return string Plain text.
 	 */
-	public static function deactivate(): void {
-		if ( ! function_exists( 'deactivate_plugins' ) ) {
-			return;
+	public static function message(): string {
+		if ( self::abilities_api() ) {
+			return '';
 		}
 
-		$basename = plugin_basename( PLUGIN_FILE );
-		deactivate_plugins( $basename, true, is_multisite() && is_plugin_active_for_network( $basename ) );
-	}
-
-	/**
-	 * Explains why the plugin turned itself off.
-	 */
-	public static function notice(): void {
-		if ( ! current_user_can( 'activate_plugins' ) ) {
-			return;
-		}
-
-		printf(
-			'<div class="notice notice-error"><p>%s</p></div>',
-			esc_html(
-				sprintf(
-					/* translators: 1: required WordPress version, 2: running WordPress version. */
-					__( 'Agent Governance needs WordPress %1$s or later, for the Abilities API. This site runs %2$s, so the plugin has been deactivated.', 'agent-governance' ),
-					self::MIN_WP,
-					(string) get_bloginfo( 'version' )
-				)
-			)
+		return sprintf(
+			/* translators: 1: WordPress version that has the Abilities API, 2: running WordPress version. */
+			__( 'The Abilities API is not available on this site. It comes with WordPress %1$s, and this site runs %2$s. Agent writes through the REST API are still checked, but ability and MCP calls are not until you update WordPress.', 'agent-governance' ),
+			self::MIN_WP,
+			(string) get_bloginfo( 'version' )
 		);
 	}
 }

@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * user is switched to them for the call and switched back after. Abilities run
  * through the Abilities API again, so their input and permission checks still
  * apply; REST calls are sent again with rest_do_request(). The result is stored
- * on the request, where the agent picks it up with agent-governance/get-request.
+ * on the request, and shown to approvers on the Requests screen.
  */
 final class Approvals {
 

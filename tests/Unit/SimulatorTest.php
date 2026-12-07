@@ -344,7 +344,6 @@ final class SimulatorTest extends AgentTestCase {
 		$this->assertTrue( $result['truncated'], 'The cap cut the window short.' );
 		$this->assertStringContainsString( "id > '11'", $this->wpdb->queries[2] );
 		$this->assertStringContainsString( "id > '13'", $this->wpdb->queries[3] );
-		$this->assertStringContainsString( "NOT LIKE 'agent-governance/%'", $this->wpdb->queries[2], 'The plugin’s own abilities are not replayed.' );
 	}
 
 	public function test_an_empty_window_replays_nothing(): void {

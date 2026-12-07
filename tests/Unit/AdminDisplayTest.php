@@ -65,14 +65,14 @@ final class AdminDisplayTest extends AgentTestCase {
 	}
 
 	public function test_the_back_arrow_follows_the_text_direction(): void {
-		$this->assertSame( '&larr;', Display::back_arrow() );
+		$this->assertSame( "\u{2190}", Display::back_arrow() );
 
 		Functions\when( 'is_rtl' )->justReturn( true );
-		$this->assertSame( '&rarr;', Display::back_arrow() );
+		$this->assertSame( "\u{2192}", Display::back_arrow() );
 	}
 
 	public function test_json_and_targets_are_marked_left_to_right(): void {
-		$this->assertStringContainsString( '<pre class="agg-json" dir="ltr">', Display::json( '{"a":1}' ) );
+		$this->assertStringContainsString( '<pre class="agent-governance-json" dir="ltr">', Display::json( '{"a":1}' ) );
 		$this->assertStringContainsString( '<code dir="ltr">', Display::call( array( 'method' => 'POST', 'source' => 'ability', 'target' => 'my/x' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 	}
 
@@ -125,7 +125,7 @@ final class AdminDisplayTest extends AgentTestCase {
 		$this->assertStringContainsString( 'Application password', $html );
 		$this->assertStringNotContainsString( '>app-password<', $html );
 		$this->assertStringContainsString( 'Waiting for approval', $html );
-		$this->assertStringContainsString( '<a class="agg-link" href="', $html );
+		$this->assertStringContainsString( '<a class="agent-governance-link" href="', $html );
 		$this->assertStringContainsString( 'Request #4</a>', $html );
 		$this->assertStringContainsString( 'data-colname="Outcome"', $html );
 		$this->assertStringContainsString( '<option value="refused">', $html, 'Refused calls can be filtered.' );

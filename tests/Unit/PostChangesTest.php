@@ -8,7 +8,6 @@
 
 namespace AryanX\Axle\AgentGovernance\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Abilities;
 use AryanX\Axle\AgentGovernance\Editor;
 use AryanX\Axle\AgentGovernance\Log;
 use AryanX\Axle\AgentGovernance\PostIndex;
@@ -408,25 +407,31 @@ final class PostChangesTest extends AgentTestCase {
 		$this->assertSame( array(), $this->editor->state( $this->posts[5], 1 )['requests'] );
 	}
 
-	public function test_the_routes_need_edit_access_to_the_post_they_name(): void {
-		$route = static function ( int $id ) {
-			return array( 'id' => $id );
-		};
-
+	public function test_the_panel_actions_need_edit_access_to_the_post_they_name(): void {
 		$this->user_id = 1;
-		$this->assertTrue( $this->editor->can_edit( $route( 5 ) ) );
+		$this->assertTrue( $this->editor->can_edit( 5 ) );
 		$this->user_id = 3;
-		$this->assertFalse( $this->editor->can_edit( $route( 5 ) ), 'An approver who cannot edit the post gets a 403 and no data.' );
+		$this->assertFalse( $this->editor->can_edit( 5 ), 'An approver who cannot edit the post gets a 403 and no data.' );
+		$this->assertSame( 'agent_governance_forbidden', $this->editor->panel_state( 5 )->get_error_code() );
 		$this->user_id = 2;
-		$this->assertFalse( $this->editor->can_edit( $route( 5 ) ) );
-		$this->assertTrue( $this->editor->can_edit( $route( 6 ) ) );
-		$this->assertFalse( $this->editor->can_edit( $route( 404 ) ) );
+		$this->assertFalse( $this->editor->can_edit( 5 ) );
+		$this->assertTrue( $this->editor->can_edit( 6 ) );
+		$this->assertFalse( $this->editor->can_edit( 404 ) );
+	}
+
+	public function test_the_panel_adds_no_rest_routes_and_only_logged_in_admin_ajax_actions(): void {
+		$this->editor->register();
+
+		$this->assertFalse( has_action( 'rest_api_init' ), 'No REST route to reach from outside wp-admin.' );
+		$this->assertSame( 10, has_action( 'wp_ajax_agent_governance_editor_undo', array( $this->editor, 'ajax_undo' ) ) );
+		$this->assertSame( 10, has_action( 'wp_ajax_agent_governance_editor_decide', array( $this->editor, 'ajax_decide' ) ) );
+		$this->assertFalse( has_action( 'wp_ajax_nopriv_agent_governance_editor_decide' ), 'Never for signed-out visitors.' );
 	}
 
 	public function test_deciding_in_the_editor_is_refused_to_an_agent(): void {
 		$this->as_app_password();
 
-		$result = $this->editor->decide( array( 'id' => 12, 'decision' => 'approve' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$result = $this->editor->decide( 12, 'approve' );
 
 		$this->assertSame( 'agent_governance_agent_cannot_decide', $result->get_error_code() );
 	}
@@ -435,7 +440,7 @@ final class PostChangesTest extends AgentTestCase {
 		$this->user_id = 3;
 		$this->wpdb->returns['get_row'][] = $this->held( 12, 5, 'x' );
 
-		$result = $this->editor->decide( array( 'id' => 12, 'decision' => 'reject', 'reason' => 'No.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$result = $this->editor->decide( 12, 'reject', 'No.' );
 
 		$this->assertSame( 'agent_governance_forbidden', $result->get_error_code() );
 		$this->assertSame( array(), $this->wpdb->updated );
@@ -458,12 +463,13 @@ final class PostChangesTest extends AgentTestCase {
 		$this->assertSame( 0, $row['object_id'] );
 	}
 
-	public function test_the_abilities_follow_the_same_rules(): void {
-		$abilities = new Abilities( $this->requests, $this->approvals, $this->classifier, null, null, null, $this->editor );
-
+	public function test_undoing_in_the_editor_is_refused_to_an_agent(): void {
 		$this->as_app_password();
-		$refused = $abilities->undo_post_change( array( 'post_id' => 5 ) );
+
+		$refused = $this->editor->undo( 5, 0, false );
+
 		$this->assertSame( 'agent_governance_agent_cannot_decide', $refused->get_error_code(), 'An agent cannot undo.' );
+		$this->assertSame( array(), $this->wpdb->updated );
 	}
 
 	public function test_the_undone_by_column_is_exported_and_erased(): void {

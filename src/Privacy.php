@@ -133,7 +133,7 @@ final class Privacy implements Service {
 							'value' => $prefs['reminder'] ? __( 'Yes', 'agent-governance' ) : __( 'No', 'agent-governance' ),
 						),
 						array(
-							'name'  => __( 'Notice in wp-admin', 'agent-governance' ),
+							'name'  => __( 'Waiting count in the toolbar', 'agent-governance' ),
 							'value' => $prefs['notice'] ? __( 'Yes', 'agent-governance' ) : __( 'No', 'agent-governance' ),
 						),
 					),

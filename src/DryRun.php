@@ -498,12 +498,12 @@ final class DryRun {
 	 * @return array
 	 */
 	private function plugin( string $method, string $plugin, array $params ): array {
+		// A held REST call is previewed outside wp-admin, where get_plugins() is not loaded.
 		if ( ! function_exists( 'get_plugins' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
-
-		$file    = $plugin . '.php';
 		$plugins = get_plugins();
+		$file    = $plugin . '.php';
 		$name    = isset( $plugins[ $file ] ) ? (string) $plugins[ $file ]['Name'] : $plugin;
 		$active  = is_plugin_active( $file );
 
@@ -555,7 +555,7 @@ final class DryRun {
 			'type'  => (string) ( $preview['object']['type'] ?? '' ),
 			'id'    => (int) ( $preview['object']['id'] ?? 0 ),
 			'label' => (string) ( $preview['object']['label'] ?? '' ),
-			'url'   => esc_url_raw( (string) ( $preview['object']['url'] ?? '' ) ),
+			'url'   => sanitize_url( (string) ( $preview['object']['url'] ?? '' ) ),
 		) : null;
 
 		return array(

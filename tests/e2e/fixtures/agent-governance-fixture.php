@@ -15,13 +15,13 @@ add_filter( 'wp_is_application_passwords_available', '__return_true' );
 add_filter(
 	'pre_wp_mail',
 	static function ( $short, $atts ) {
-		$sent   = get_option( 'agg_fixture_mail', array() );
+		$sent   = get_option( 'agent_governance_fixture_mail', array() );
 		$sent[] = array(
 			'to'      => (array) $atts['to'],
 			'subject' => (string) $atts['subject'],
 			'message' => (string) $atts['message'],
 		);
-		update_option( 'agg_fixture_mail', $sent, false );
+		update_option( 'agent_governance_fixture_mail', $sent, false );
 		return true;
 	},
 	10,
@@ -35,12 +35,12 @@ add_filter(
 		if ( 0 !== strpos( $url, 'https://hooks.example.test/' ) ) {
 			return $pre;
 		}
-		$sent   = get_option( 'agg_fixture_hooks', array() );
+		$sent   = get_option( 'agent_governance_fixture_hooks', array() );
 		$sent[] = array(
 			'url'  => $url,
 			'body' => (string) ( $args['body'] ?? '' ),
 		);
-		update_option( 'agg_fixture_hooks', $sent, false );
+		update_option( 'agent_governance_fixture_hooks', $sent, false );
 		return array(
 			'headers'  => array(),
 			'body'     => '',
@@ -57,7 +57,7 @@ add_action(
 	'wp_abilities_api_categories_init',
 	static function () {
 		wp_register_ability_category(
-			'agg-fixture',
+			'agent-governance-fixture',
 			array(
 				'label'       => 'Agent Governance fixture',
 				'description' => 'Abilities for the end-to-end tests.',
@@ -91,11 +91,11 @@ add_action(
 		};
 
 		wp_register_ability(
-			'agg-fixture/read-post',
+			'agent-governance-fixture/read-post',
 			array(
 				'label'               => 'Read a post',
 				'description'         => 'Returns a post title.',
-				'category'            => 'agg-fixture',
+				'category'            => 'agent-governance-fixture',
 				'input_schema'        => $post_input,
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => static function ( $input ) {
@@ -107,11 +107,11 @@ add_action(
 		);
 
 		wp_register_ability(
-			'agg-fixture/rename-post',
+			'agent-governance-fixture/rename-post',
 			array(
 				'label'               => 'Rename a post',
 				'description'         => 'Changes a post title.',
-				'category'            => 'agg-fixture',
+				'category'            => 'agent-governance-fixture',
 				'input_schema'        => $post_input,
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => static function ( $input ) {
@@ -125,15 +125,15 @@ add_action(
 
 		// A destructive ability that gives no preview of its own.
 		wp_register_ability(
-			'agg-fixture/forget-note',
+			'agent-governance-fixture/forget-note',
 			array(
 				'label'               => 'Forget a note',
 				'description'         => 'Removes the note saved on a post.',
-				'category'            => 'agg-fixture',
+				'category'            => 'agent-governance-fixture',
 				'input_schema'        => $post_input,
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => static function ( $input ) {
-					return array( 'forgotten' => delete_post_meta( (int) $input['id'], 'agg_note' ) );
+					return array( 'forgotten' => delete_post_meta( (int) $input['id'], 'agent_governance_note' ) );
 				},
 				'permission_callback' => $can_edit,
 				'meta'                => $meta( array( 'readonly' => false, 'destructive' => true, 'idempotent' => false ) ),
@@ -141,11 +141,11 @@ add_action(
 		);
 
 		wp_register_ability(
-			'agg-fixture/trash-post',
+			'agent-governance-fixture/trash-post',
 			array(
 				'label'               => 'Trash a post',
 				'description'         => 'Moves a post to the trash.',
-				'category'            => 'agg-fixture',
+				'category'            => 'agent-governance-fixture',
 				'input_schema'        => $post_input,
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => static function ( $input ) {
@@ -163,7 +163,7 @@ add_action(
 add_filter(
 	'agent_governance_dry_run',
 	static function ( $preview, $call ) {
-		if ( 'agg-fixture/trash-post' !== $call['target'] ) {
+		if ( 'agent-governance-fixture/trash-post' !== $call['target'] ) {
 			return $preview;
 		}
 		$id   = (int) ( (array) $call['input'] )['id'];

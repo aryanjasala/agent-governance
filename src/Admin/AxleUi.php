@@ -75,7 +75,7 @@ final class AxleUi {
 		);
 
 		// The bar renders after the head, so this prints with the late styles in the footer.
-		wp_enqueue_style( 'axle-admin-bar', plugins_url( 'assets/axle-admin-bar.css', PLUGIN_FILE ), array( 'admin-bar' ), VERSION );
+		wp_enqueue_style( self::HANDLE . '-admin-bar', plugins_url( 'assets/axle-admin-bar.css', PLUGIN_FILE ), array( 'admin-bar' ), VERSION );
 	}
 
 	/**
@@ -113,9 +113,10 @@ final class AxleUi {
 		}
 
 		$site = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
-		$icon = (string) get_site_icon_url( 84 );
+		// The icon address without its query or fragment, so esc_url() has no & to encode inside the CSS.
+		$icon = (string) strtok( (string) get_site_icon_url( 84 ), '?#' );
 		$css  = '' !== $icon
-			? '.login h1 a{background-image:url("' . esc_url_raw( $icon ) . '");background-size:84px;border-radius:8px}'
+			? '.login h1 a{background-image:url("' . esc_url( $icon ) . '");background-size:84px;border-radius:8px}'
 			: '.login h1 a{background:none;width:auto;height:auto;text-indent:0;font-size:20px;line-height:1.3;font-weight:600;color:#3c434a;text-decoration:none}';
 		$css .= '.login .axle-guest-box{margin-top:20px;padding:26px 24px;font-weight:400;overflow:hidden;background:#fff;border:1px solid #c3c4c7;box-shadow:0 1px 3px rgba(0,0,0,.04)}'
 			. '.login .axle-guest-box form{margin:0;padding:0;border:0;box-shadow:none;background:none}'
@@ -123,8 +124,8 @@ final class AxleUi {
 			. '.login .axle-guest-box p{margin:0 0 16px}.login .axle-guest-box .button{margin-right:6px}'
 			. '.login .axle-guest-box .button-primary{float:none}';
 
-		wp_register_style( 'axle-guest', false, array( 'login' ), VERSION );
-		wp_add_inline_style( 'axle-guest', $css );
+		wp_register_style( self::HANDLE . '-guest', false, array( 'login' ), VERSION );
+		wp_add_inline_style( self::HANDLE . '-guest', $css );
 
 		$allowed = array_merge(
 			wp_kses_allowed_html( 'post' ),
@@ -189,7 +190,7 @@ final class AxleUi {
 <meta name="robots" content="noindex, nofollow" />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
 <title><?php echo esc_html( ( '' !== $args['title'] ? $args['title'] . ' &lsaquo; ' : '' ) . $site ); ?></title>
-		<?php wp_print_styles( array( 'login', 'axle-guest' ) ); ?>
+		<?php wp_print_styles( array( 'login', self::HANDLE . '-guest' ) ); ?>
 </head>
 <body class="login no-js wp-core-ui axle-guest">
 <div id="login">
@@ -206,11 +207,12 @@ final class AxleUi {
 		<?php if ( array() !== $args['links'] ) : ?>
 <p id="nav">
 			<?php
-			$links = array();
-			foreach ( (array) $args['links'] as $link ) {
-				$links[] = '<a href="' . esc_url( (string) $link[0] ) . '">' . esc_html( (string) $link[1] ) . '</a>';
+			foreach ( array_values( (array) $args['links'] ) as $i => $link ) {
+				if ( $i > 0 ) {
+					echo ' | ';
+				}
+				echo '<a href="' . esc_url( (string) $link[0] ) . '">' . esc_html( (string) $link[1] ) . '</a>';
 			}
-			echo implode( ' | ', $links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each link is escaped above.
 			?>
 </p>
 		<?php endif; ?>
@@ -234,8 +236,8 @@ final class AxleUi {
 	 * Theme CSS does not reach inside it; the page is padded by its real height.
 	 */
 	public static function enqueue_front(): void {
-		wp_enqueue_style( 'axle-front', plugins_url( 'assets/axle-front.css', PLUGIN_FILE ), array( 'buttons', 'dashicons' ), VERSION );
-		wp_enqueue_script( 'axle-front', plugins_url( 'assets/axle-front.js', PLUGIN_FILE ), array(), VERSION, true );
+		wp_enqueue_style( self::HANDLE . '-front', plugins_url( 'assets/axle-front.css', PLUGIN_FILE ), array( 'buttons', 'dashicons' ), VERSION );
+		wp_enqueue_script( self::HANDLE . '-front', plugins_url( 'assets/axle-front.js', PLUGIN_FILE ), array(), VERSION, true );
 	}
 
 	/**
@@ -363,9 +365,9 @@ final class AxleUi {
 	 * into a notice with its action, in the block editor and in wp-admin.
 	 */
 	public static function enqueue_wall(): void {
-		wp_enqueue_script( 'axle-wall', plugins_url( 'assets/axle-wall.js', PLUGIN_FILE ), array( 'wp-api-fetch', 'wp-data', 'wp-notices', 'wp-a11y' ), VERSION, true );
+		wp_enqueue_script( self::HANDLE . '-wall', plugins_url( 'assets/axle-wall.js', PLUGIN_FILE ), array( 'wp-api-fetch', 'wp-data', 'wp-notices', 'wp-a11y' ), VERSION, true );
 		wp_add_inline_script(
-			'axle-wall',
+			self::HANDLE . '-wall',
 			'window.axleWallL10n = window.axleWallL10n || ' . wp_json_encode(
 				array(
 					'sent'   => __( 'Request sent.', 'agent-governance' ),

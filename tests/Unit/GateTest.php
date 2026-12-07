@@ -224,7 +224,7 @@ final class GateTest extends AgentTestCase {
 		$data = $error->get_error_data();
 		$this->assertSame( 202, $data['status'] );
 		$this->assertSame( 1, $data['request_id'] );
-		$this->assertSame( 'agent-governance/get-request', $data['poll']['ability'] );
+		$this->assertArrayNotHasKey( 'poll', $data, 'There is nothing for the agent to poll.' );
 
 		$queued = $this->wpdb->rows( 'requests' )[0];
 		$this->assertSame( 'my/save', $queued['target'] );
@@ -238,15 +238,15 @@ final class GateTest extends AgentTestCase {
 		$this->assertStringContainsString( '[redacted]', $held['input'] );
 	}
 
-	public function test_the_default_pending_message_names_the_request_and_the_poll(): void {
+	public function test_the_default_pending_message_names_the_request_and_says_a_person_decides(): void {
 		$this->as_app_password();
 		$this->options['agent_governance_settings']['email'] = false;
 
 		$error = $this->gate->enter( $this->call( 'destructive' ) );
 
 		$this->assertStringContainsString( 'request #1', $error->get_error_message() );
-		$this->assertStringContainsString( 'agent-governance/get-request', $error->get_error_message() );
-		$this->assertStringContainsString( '{"id":1}', $error->get_error_message() );
+		$this->assertStringContainsString( 'a person reviews it in wp-admin', $error->get_error_message() );
+		$this->assertStringNotContainsString( 'agent-governance/', $error->get_error_message(), 'No ability of this plugin to call.' );
 	}
 
 	public function test_a_call_that_would_fail_its_permission_check_is_not_queued(): void {

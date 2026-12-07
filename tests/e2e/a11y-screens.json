@@ -12,60 +12,60 @@
       "name": "Approval queue with held requests",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
       "url": "/wp-admin/tools.php?page=agent-governance",
-      "steps": [{ "waitFor": ".agg-requests" }],
+      "steps": [{ "waitFor": ".agent-governance-requests" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "A held request with its preview",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=requests&request={seeded.pageRequest}",
-      "steps": [{ "waitFor": ".agg-diff" }],
+      "url": "/wp-admin/tools.php?page=agent-governance&tab=requests&agent_governance_request={seeded.pageRequest}",
+      "steps": [{ "waitFor": ".agent-governance-diff" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Activity log",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
       "url": "/wp-admin/tools.php?page=agent-governance&tab=activity",
-      "steps": [{ "waitFor": ".agg-activity" }],
+      "steps": [{ "waitFor": ".agent-governance-activity" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Reviewing a session before rolling it back",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
       "url": "/wp-admin/tools.php?page=agent-governance&tab=sessions",
-      "steps": [{ "click": "tr:has-text(\"Shop assistant\") >> role=link[name=/Review/i]" }, { "waitFor": ".agg-plan" }],
+      "steps": [{ "click": "tr:has-text(\"Shop assistant\") >> role=link[name=/Review/i]" }, { "waitFor": ".agent-governance-plan" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Policies with rules",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
       "url": "/wp-admin/tools.php?page=agent-governance&tab=policies",
-      "steps": [{ "waitFor": ".agg-rule" }],
+      "steps": [{ "waitFor": ".agent-governance-rule" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Get started card on a first visit",
       "setup": [{ "js": "seed.js", "call": "clearGovernance" }],
       "url": "/wp-admin/tools.php?page=agent-governance",
-      "steps": [{ "waitFor": ".agg-steps" }]
+      "steps": [{ "waitFor": ".agent-governance-steps" }]
     },
     {
       "name": "Policies, empty rules and the try controls",
       "setup": [{ "js": "seed.js", "call": "clearGovernance" }],
       "url": "/wp-admin/tools.php?page=agent-governance&tab=policies",
-      "steps": [{ "waitFor": ".agg-try" }]
+      "steps": [{ "waitFor": ".agent-governance-try" }]
     },
     {
       "name": "Result of trying a policy",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
       "url": "/wp-admin/tools.php?page=agent-governance&tab=policies",
-      "steps": [{ "click": "role=button[name=\"Try this policy\"]" }, { "waitFor": ".agg-try-result" }],
+      "steps": [{ "click": "role=button[name=\"Try this policy\"]" }, { "waitFor": ".agent-governance-try-result" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "In-place confirmation before approving",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=requests&request={seeded.pageRequest}",
+      "url": "/wp-admin/tools.php?page=agent-governance&tab=requests&agent_governance_request={seeded.pageRequest}",
       "steps": [{ "click": "role=button[name=\"Approve and run\"]" }, { "waitFor": ".axle-confirm" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
@@ -76,10 +76,10 @@
       "include": ["#agent-governance-notifications", "#agent-governance-notifications + .form-table"]
     },
     {
-      "name": "Dashboard notice about requests waiting",
+      "name": "Toolbar count of requests waiting",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
       "url": "/wp-admin/index.php",
-      "include": [".agg-notice"],
+      "include": ["#wp-admin-bar-agent-governance"],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     }
   ],

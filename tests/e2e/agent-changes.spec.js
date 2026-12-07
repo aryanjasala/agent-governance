@@ -42,7 +42,7 @@ function reset() {
 
 /** The document sidebar, open. */
 async function showSidebar( page ) {
-	const panel = page.locator( '.agg-editor-panel' );
+	const panel = page.locator( '.agent-governance-editor-panel' );
 	if ( ! ( await panel.isVisible().catch( () => false ) ) ) {
 		const settings = page.getByRole( 'button', { name: 'Settings', exact: true } );
 		if ( ( await settings.count() ) && 'false' === ( await settings.first().getAttribute( 'aria-pressed' ) ) ) {
@@ -87,8 +87,8 @@ test.describe( 'Agent changes in the editor', () => {
 		await expect( page.locator( '.components-notice' ).filter( { hasText: 'changed this' } ) ).toBeVisible();
 
 		await panel.getByRole( 'button', { name: 'View changes' } ).click();
-		await expect( panel.locator( '.agg-editor-diff--x, .agg-editor-diff__side--before' ).first() ).toContainText( 'Original body' );
-		await expect( panel.locator( '.agg-editor-diff__side--after' ).first() ).toContainText( 'Agent body' );
+		await expect( panel.locator( '.agent-governance-editor-diff--x, .agent-governance-editor-diff__side--before' ).first() ).toContainText( 'Original body' );
+		await expect( panel.locator( '.agent-governance-editor-diff__side--after' ).first() ).toContainText( 'Agent body' );
 
 		await panel.getByRole( 'button', { name: 'Undo this change' } ).click();
 		await panel.getByRole( 'group', { name: 'Confirm undo' } ).getByRole( 'button', { name: 'Undo this change' } ).click();
@@ -138,7 +138,7 @@ test.describe( 'Agent changes in the editor', () => {
 		made.posts.push( id );
 		await openEditor( page, id );
 		await page.waitForTimeout( 1500 );
-		await expect( page.locator( '.agg-editor-panel' ) ).toHaveCount( 0 );
+		await expect( page.locator( '.agent-governance-editor-panel' ) ).toHaveCount( 0 );
 	} );
 
 	test( 'a request held on the post is approved or rejected right in the editor', async ( { page } ) => {
@@ -184,7 +184,7 @@ test.describe( 'Agent changes in the editor', () => {
 		await expect( panel ).toContainText( 'asked to change this post' );
 		await panel.getByRole( 'button', { name: 'Reject', exact: true } ).click();
 		await expect( panel.getByLabel( 'Reason, shown to the agent' ) ).toBeVisible();
-		await expectNoSeriousA11yViolations( page, { name: 'Editor panel', include: [ '.agg-editor-panel' ] } );
+		await expectNoSeriousA11yViolations( page, { name: 'Editor panel', include: [ '.agent-governance-editor-panel' ] } );
 	} );
 
 	test( 'a second approver sees a smaller count, no titles, and a 403 where they cannot edit', async ( { browser } ) => {
@@ -205,49 +205,53 @@ test.describe( 'Agent changes in the editor', () => {
 		const adminCtx = await browser.newContext( { storageState: require( './utils/config' ).STORAGE_STATE, viewport: { width: 1280, height: 800 } } );
 		const adminPage = await adminCtx.newPage();
 		await adminPage.goto( '/wp-admin/index.php' );
-		await expect( adminPage.locator( '.agg-notice' ) ).toContainText( '2 AI agent requests are waiting for your approval.' );
 		await expect( adminPage.locator( '#wp-admin-bar-agent-governance' ) ).toContainText( '2 agent requests waiting' );
 		await adminCtx.close();
 
 		// Carol may decide one of them, and sees only that in every number.
 		const { context, page } = await logInAs( browser, 'carol', PASSWORD, { viewport: { width: 1280, height: 800 } } );
 		await page.goto( '/wp-admin/index.php' );
-		await expect( page.locator( '.agg-notice' ) ).toContainText( '1 AI agent request is waiting for your approval.' );
 		await expect( page.locator( '#wp-admin-bar-agent-governance' ) ).toContainText( '1 agent request waiting' );
 		await expect( page.locator( '#adminmenu' ) ).toContainText( 'AI Agents' );
 		await expect( page.locator( '#adminmenu a[href*="page=agent-governance"] .pending-count' ) ).toHaveText( '1' );
 		// Core's own Activity widget lists published titles; what this plugin draws has none of the held ones.
-		expect( ( await page.locator( '.agg-notice, #wp-admin-bar-agent-governance, #adminmenu' ).allInnerTexts() ).join( ' ' ) ).not.toContain( 'Secret merger' );
+		expect( ( await page.locator( '#wp-admin-bar-agent-governance, #adminmenu' ).allInnerTexts() ).join( ' ' ) ).not.toContain( 'Secret merger' );
 
 		await page.goto( SCREEN );
 		await expect( page.locator( '.nav-tab', { hasText: 'Requests' } ) ).toContainText( 'Requests (1)' );
-		await expect( page.locator( '.agg-wrap' ) ).toHaveAttribute( 'data-agg-pending', '1' );
+		await expect( page.locator( '.agent-governance-wrap' ) ).toHaveAttribute( 'data-agent-governance-pending', '1' );
 		expect( await page.content() ).not.toContain( 'Secret merger plan' );
 		expect( await page.title() ).toContain( '(1)' );
 
-		// The editor's routes answer 403 for the post she cannot edit, and say nothing about it.
-		const nonce = ( await ( await page.request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text() ).trim();
-		const get = ( route ) => page.request.get( `/index.php?rest_route=${ encodeURIComponent( route ) }`, { headers: { 'X-WP-Nonce': nonce } } );
-		const refused = await get( `/agent-governance/v1/posts/${ secret }` );
+		// The editor panel's actions answer 403 for the post she cannot edit, and say nothing about it.
+		await openEditor( page, hers );
+		const nonce = await page.evaluate( () => window.agentGovernanceEditor.nonce );
+		const ajax = ( action, form ) => page.request.post( '/wp-admin/admin-ajax.php', { form: { action, _ajax_nonce: nonce, ...form } } );
+		const refused = await ajax( 'agent_governance_editor_state', { post_id: String( secret ) } );
 		expect( refused.status() ).toBe( 403 );
 		expect( await refused.text() ).not.toContain( 'Secret merger' );
-		const allowed = await get( `/agent-governance/v1/posts/${ hers }` );
+		const allowed = await ajax( 'agent_governance_editor_state', { post_id: String( hers ) } );
 		expect( allowed.status() ).toBe( 200 );
 		const state = await allowed.json();
 		expect( state.requests ).toHaveLength( 1 );
 
-		const undo = await page.request.post( `/index.php?rest_route=${ encodeURIComponent( `/agent-governance/v1/posts/${ secret }/undo` ) }`, { headers: { 'X-WP-Nonce': nonce }, data: { log_id: 0 } } );
+		const undo = await ajax( 'agent_governance_editor_undo', { post_id: String( secret ), log_id: '0' } );
 		expect( undo.status() ).toBe( 403 );
 
 		// She cannot decide the request on the post she may not edit, even when she knows its number.
 		const rows = sql( `SELECT id FROM wp_agent_governance_requests WHERE object_id = ${ secret }` );
-		const decide = await page.request.post( `/index.php?rest_route=${ encodeURIComponent( `/agent-governance/v1/requests/${ rows[ 0 ][ 0 ] }/decide` ) }`, { headers: { 'X-WP-Nonce': nonce }, data: { decision: 'approve' } } );
+		const decide = await ajax( 'agent_governance_editor_decide', { request_id: String( rows[ 0 ][ 0 ] ), decision: 'approve' } );
 		expect( decide.status() ).toBe( 403 );
 		expect( post( secret, 'post_title' ) ).toBe( 'Secret merger plan' );
 
+		// Without the panel's nonce nothing is decided either.
+		const stale = await page.request.post( '/wp-admin/admin-ajax.php', { form: { action: 'agent_governance_editor_decide', _ajax_nonce: 'stale', request_id: String( rows[ 0 ][ 0 ] ), decision: 'approve' } } );
+		expect( stale.status() ).toBe( 403 );
+		expect( ( await stale.json() ).code ).toBe( 'agent_governance_bad_nonce' );
+
 		// And the list shows no title for it.
 		await page.goto( `${ SCREEN }&tab=requests` );
-		await expect( page.locator( '.agg-requests' ) ).toContainText( 'You are not allowed to open what this call touches.' );
+		await expect( page.locator( '.agent-governance-requests' ) ).toContainText( 'You are not allowed to open what this call touches.' );
 		await context.close();
 	} );
 
@@ -261,7 +265,7 @@ test.describe( 'Agent changes in the editor', () => {
 
 		wp( 'user', 'application-password', 'delete', 'admin', writer.uuid );
 
-		await page.goto( `${ SCREEN }&tab=requests&request=${ requestId }` );
+		await page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ requestId }` );
 		await page.getByRole( 'button', { name: 'Approve and run' } ).click();
 		await page.locator( '.axle-confirm' ).getByRole( 'button', { name: 'Approve and run' } ).click();
 		await expect( page.locator( '.notice-error' ) ).toContainText( 'application password this agent used was revoked' );
@@ -303,23 +307,29 @@ test.describe( 'Agent changes in the editor', () => {
 		expect( succeeds( 'agent-governance', 'undo-change', String( id ), '--yes' ) ).toBe( false );
 	} );
 
-	test( 'the abilities show the change, and an agent cannot undo one', async ( { rest } ) => {
-		const id = newPost( 'Ability post', 'Original body' );
+	test( 'the panel actions show and undo the change in wp-admin, and an agent cannot reach them', async ( { page } ) => {
+		const id = newPost( 'Panel post', 'Original body' );
 		made.posts.push( id );
 		const writer = await bot( 'Content bot' );
 		await writer.call( 'POST', `/wp/v2/posts/${ id }`, { content: 'Agent body' } );
 
-		const shown = await rest( 'GET', `/wp-abilities/v1/abilities/agent-governance/get-post-changes/run?input[post_id]=${ id }` );
-		expect( shown.status ).toBe( 200 );
-		expect( shown.body.change.agent ).toBe( 'Content bot (admin)' );
-
-		const refused = await writer.call( 'POST', '/wp-abilities/v1/abilities/agent-governance/undo-post-change/run', { input: { post_id: id } } );
-		expect( refused.status ).toBe( 403 );
+		// An agent with an application password gets no further than admin-ajax's sign-in check.
+		const refused = await writer.context.post( '/wp-admin/admin-ajax.php', { form: { action: 'agent_governance_editor_undo', post_id: String( id ), log_id: '0' } } );
+		expect( refused.status() ).toBe( 400 );
 		expect( post( id, 'post_content' ) ).toBe( 'Agent body' );
 
-		const undone = await rest( 'POST', '/wp-abilities/v1/abilities/agent-governance/undo-post-change/run', { input: { post_id: id } } );
-		expect( undone.status ).toBe( 200 );
-		expect( undone.body ).toEqual( { undone: true, action: 'restored' } );
+		await openEditor( page, id );
+		const nonce = await page.evaluate( () => window.agentGovernanceEditor.nonce );
+		const ajax = ( action, form ) => page.request.post( '/wp-admin/admin-ajax.php', { form: { action, _ajax_nonce: nonce, ...form } } );
+
+		const shown = await ajax( 'agent_governance_editor_state', { post_id: String( id ) } );
+		expect( shown.status() ).toBe( 200 );
+		const state = await shown.json();
+		expect( state.change.agent ).toBe( 'Content bot (admin)' );
+
+		const undone = await ajax( 'agent_governance_editor_undo', { post_id: String( id ), log_id: String( state.change.log_id ), force: '0' } );
+		expect( undone.status() ).toBe( 200 );
+		expect( await undone.json() ).toEqual( { undone: true, action: 'restored' } );
 		expect( post( id, 'post_content' ) ).toBe( 'Original body' );
 	} );
 } );

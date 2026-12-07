@@ -29,10 +29,11 @@ final class NotifierTest extends AgentTestCase {
 		);
 	}
 
-	public function test_it_adds_the_notice(): void {
+	public function test_it_adds_the_toolbar_count_and_no_site_wide_notice(): void {
 		$this->notifier->register();
 
-		$this->assertSame( 10, has_action( 'admin_notices', array( $this->notifier, 'notice' ) ) );
+		$this->assertFalse( has_action( 'admin_notices' ), 'Notices only show on the plugin screen.' );
+		$this->assertSame( 90, has_action( 'admin_bar_menu', array( $this->notifier, 'admin_bar' ) ) );
 	}
 
 	public function test_the_approver_capability_filter(): void {
@@ -100,41 +101,51 @@ final class NotifierTest extends AgentTestCase {
 		$this->assertFalse( $this->notifier->request_held( $this->request_row() ) );
 	}
 
-	public function test_the_notice_counts_waiting_requests(): void {
-		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'dashboard' ) );
-		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 1 ) ), $this->request_row( array( 'id' => 2 ) ), $this->request_row( array( 'id' => 3 ) ) );
-		Filters\expectApplied( 'agent_governance_notice_message' )->once()->with( '3 AI agent requests are waiting for your approval.', 3 )->andReturn( 'Three waiting.' );
+	/**
+	 * A toolbar that records the nodes it was given.
+	 *
+	 * @param array $nodes Filled with the nodes.
+	 * @return object
+	 */
+	private function bar( array &$nodes ) {
+		$bar = \Mockery::mock();
+		$bar->shouldReceive( 'add_node' )->andReturnUsing(
+			static function ( $node ) use ( &$nodes ) {
+				$nodes[] = $node;
+			}
+		);
 
-		ob_start();
-		$this->notifier->notice();
-		$html = (string) ob_get_clean();
-
-		$this->assertStringContainsString( 'Three waiting.', $html );
-		$this->assertStringContainsString( 'tab=requests', $html );
+		return $bar;
 	}
 
-	public function test_no_notice_on_the_plugin_screen_or_for_others_or_when_off(): void {
-		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'tools_page_agent-governance' ) );
-		ob_start();
-		$this->notifier->notice();
-		$this->assertSame( '', ob_get_clean() );
+	public function test_the_toolbar_counts_waiting_requests(): void {
+		Functions\when( 'is_admin_bar_showing' )->justReturn( true );
+		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 1 ) ), $this->request_row( array( 'id' => 2 ) ), $this->request_row( array( 'id' => 3 ) ) );
 
-		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'dashboard' ) );
+		$nodes = array();
+		$this->notifier->admin_bar( $this->bar( $nodes ) );
+
+		$this->assertSame( '3 agent requests waiting', $nodes[0]['title'] );
+		$this->assertStringContainsString( 'tab=requests', $nodes[0]['href'] );
+	}
+
+	public function test_no_toolbar_item_for_others_or_when_off(): void {
+		Functions\when( 'is_admin_bar_showing' )->justReturn( true );
+
 		$this->caps = array();
-		ob_start();
-		$this->notifier->notice();
-		$this->assertSame( '', ob_get_clean() );
+		$nodes      = array();
+		$this->notifier->admin_bar( $this->bar( $nodes ) );
+		$this->assertSame( array(), $nodes, 'Not for people who cannot approve.' );
 
 		$this->caps                       = array( 'agent_governance_approve' => true );
 		$this->wpdb->returns['get_var'][] = 0;
-		ob_start();
-		$this->notifier->notice();
-		$this->assertSame( '', ob_get_clean() );
+		$this->notifier->admin_bar( $this->bar( $nodes ) );
+		$this->assertSame( array(), $nodes, 'Not while nothing waits.' );
 
 		$this->options['agent_governance_settings'] = array( 'notice' => false );
 		$this->build();
-		ob_start();
-		$this->notifier->notice();
-		$this->assertSame( '', ob_get_clean() );
+		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 1 ) ) );
+		$this->notifier->admin_bar( $this->bar( $nodes ) );
+		$this->assertSame( array(), $nodes, 'Not when the site turned it off.' );
 	}
 }

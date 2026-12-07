@@ -7,7 +7,6 @@
 
 namespace AryanX\Axle\AgentGovernance\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Abilities;
 use AryanX\Axle\AgentGovernance\Evidence;
 use AryanX\Axle\AgentGovernance\Requests;
 use AryanX\Axle\AgentGovernance\Review;
@@ -102,23 +101,6 @@ final class ReviewTest extends AgentTestCase {
 
 		$this->assertSame( 'agent_governance_forbidden', $error->get_error_code() );
 		$this->assertSame( array(), $this->wpdb->updated );
-	}
-
-	public function test_the_pending_list_and_one_request_hide_what_the_approver_cannot_open(): void {
-		$this->user_id = 2;
-		$row           = $this->request_about( array( 'type' => 'post', 'id' => 5 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-		$row['user_id'] = 1;
-		$abilities     = new Abilities( $this->requests, $this->approvals, $this->classifier );
-
-		$this->wpdb->returns['get_results'][] = array( $row );
-		$this->assertSame( array(), $abilities->list_pending( array() ) );
-
-		$this->wpdb->returns['get_row'][] = $row;
-		$this->assertSame( 'agent_governance_forbidden', $abilities->get_request( array( 'id' => 7 ) )->get_error_code() );
-
-		$this->user_id                    = 1;
-		$this->wpdb->returns['get_row'][] = $row;
-		$this->assertSame( 7, $abilities->get_request( array( 'id' => 7 ) )['id'] );
 	}
 
 	public function test_only_approvers_who_can_open_the_object_are_emailed(): void {
@@ -255,25 +237,5 @@ final class ReviewTest extends AgentTestCase {
 
 	public function test_an_empty_session_has_no_evidence(): void {
 		$this->assertNull( ( new Evidence( $this->log, $this->requests ) )->export( 'none' ) );
-	}
-
-	public function test_the_simulate_ability_reports_changes_without_saving(): void {
-		$this->wpdb->returns['get_var']     = array( 1, null );
-		$this->wpdb->returns['get_results'] = array( array( $this->log_row( array( 'id' => 1, 'created' => '2026-11-10 10:00:00' ) ), ), array() ); // phpcs:ignore Generic.Formatting.MultipleStatementAlignment
-		$abilities                          = new Abilities( $this->requests, $this->approvals, $this->classifier, new Simulator( $this->settings, $this->log ), null );
-
-		$out = $abilities->simulate_policy(
-			array(
-				'defaults' => array( 'write' => 'require_approval' ),
-				'rules'    => array(),
-			)
-		);
-
-		$this->assertSame( 1, $out['calls'] );
-		$this->assertSame( 1, $out['baseline']['allow'] );
-		$this->assertSame( 1, $out['policy']['require_approval'] );
-		$this->assertSame( 'allow', $out['changes'][0]['from'] );
-		$this->assertSame( array(), $this->wpdb->updated );
-		$this->assertArrayNotHasKey( 'agent_governance_rules', $this->options );
 	}
 }

@@ -7,14 +7,16 @@
 
 namespace AryanX\Axle\AgentGovernance;
 
+use const AryanX\Axle\AgentGovernance\PLUGIN_FILE;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * The policy engine.
  *
- * In order: Agent Governance's own abilities always run (their permission
- * checks guard them); the pause refuses every write; the rate limit refuses
- * calls over the limit; then the first matching rule of the most specific
+ * In order: the pause refuses every write; the rate limit refuses calls over
+ * the limit; a REST call that would deactivate, delete or update this plugin
+ * waits for a person; then the first matching rule of the most specific
  * scope (agent, then user, then role, then every agent); then the default for
  * the kind of call. The agent_governance_policy filter has the last word,
  * except that it cannot let a write through while agents are paused.
@@ -60,7 +62,7 @@ final class Policy {
 		 * Filters the final decision for an agent call.
 		 *
 		 * @param array $decision action (allow, deny or require_approval), reason
-		 *                        (own, paused, rate_limit, rule or default) and rule
+		 *                        (paused, rate_limit, self, rule or default) and rule
 		 *                        (the matching rule, or null).
 		 * @param array $call     source (ability or rest), target (ability name or
 		 *                        REST route), method, kind (readonly, write or
@@ -78,7 +80,7 @@ final class Policy {
 		}
 
 		// The pause is the emergency stop: nothing may write while it is on.
-		if ( Settings::ALLOW === $decision['action'] && 'readonly' !== $call['kind'] && ! self::is_own( (string) $call['target'] ) && $this->settings->is_paused() ) {
+		if ( Settings::ALLOW === $decision['action'] && 'readonly' !== $call['kind'] && $this->settings->is_paused() ) {
 			$decision = array(
 				'action' => Settings::DENY,
 				'reason' => 'paused',
@@ -103,10 +105,10 @@ final class Policy {
 			'rate_limit' => $this->settings->rate_limit( (string) $identity['key'] ),
 		);
 
-		// Own abilities and the pause do not need the log, so it is only read when a limit is set.
+		// The pause does not need the log, so it is only read when a limit is set.
 		$limit  = (int) $policy['rate_limit'];
 		$recent = 0;
-		if ( $limit > 0 && ! self::is_own( (string) $call['target'] ) && ! ( 'readonly' !== $call['kind'] && $this->settings->is_paused() ) ) {
+		if ( $limit > 0 && ! ( 'readonly' !== $call['kind'] && $this->settings->is_paused() ) ) {
 			$recent = $this->log->recent_calls( (string) $identity['key'] );
 		}
 
@@ -132,10 +134,6 @@ final class Policy {
 	 * @return array{action: string, reason: string, rule: array|null}
 	 */
 	public static function resolve( array $call, array $identity, array $policy, array $state ): array {
-		if ( self::is_own( (string) $call['target'] ) ) {
-			return self::decision( Settings::ALLOW, 'own' );
-		}
-
 		if ( 'readonly' !== $call['kind'] && ! empty( $state['paused'] ) ) {
 			return self::decision( Settings::DENY, 'paused' );
 		}
@@ -143,6 +141,11 @@ final class Policy {
 		$limit = (int) ( $policy['rate_limit'] ?? 0 );
 		if ( $limit > 0 && (int) ( $state['recent'] ?? 0 ) >= $limit ) {
 			return self::decision( Settings::DENY, 'rate_limit' );
+		}
+
+		// An agent may not switch off what governs it without a person saying yes.
+		if ( 'readonly' !== $call['kind'] && self::targets_self( $call ) ) {
+			return self::decision( Settings::REQUIRE_APPROVAL, 'self' );
 		}
 
 		$rule = self::first_match( $call, $identity, (array) ( $policy['rules'] ?? array() ) );
@@ -245,13 +248,20 @@ final class Policy {
 	}
 
 	/**
-	 * Whether a target is one of Agent Governance's own abilities.
+	 * Whether a call goes to this plugin's own entry in the REST plugins
+	 * endpoint, which deactivates, deletes or updates it.
 	 *
-	 * @param string $target Ability name or route.
+	 * @param array $call The call.
 	 * @return bool
 	 */
-	public static function is_own( string $target ): bool {
-		return 0 === strpos( $target, Abilities::CATEGORY . '/' );
+	public static function targets_self( array $call ): bool {
+		if ( 'rest' !== ( $call['source'] ?? '' ) ) {
+			return false;
+		}
+
+		$self = basename( dirname( PLUGIN_FILE ) ) . '/' . basename( PLUGIN_FILE, '.php' );
+
+		return 1 === preg_match( '#^/wp/v2/plugins/' . preg_quote( $self, '#' ) . '/?$#i', rawurldecode( (string) ( $call['target'] ?? '' ) ) );
 	}
 
 	/**

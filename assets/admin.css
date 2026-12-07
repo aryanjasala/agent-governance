@@ -1,50 +1,50 @@
 /* Tools > Agent Governance. Layout only: components, tones and colours come from axle-ui.css. */
 
-.agg-wrap .agg-pause-form {
+.agent-governance-wrap .agent-governance-pause-form {
 	display: inline;
 }
 
-.agg-wrap .agg-pause-button {
+.agent-governance-wrap .agent-governance-pause-button {
 	cursor: pointer;
 }
 
-.agg-paused {
+.agent-governance-paused {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px 12px;
 }
 
-.agg-paused .agg-pause-form {
+.agent-governance-paused .agent-governance-pause-form {
 	margin-inline-start: auto;
 }
 
-.agg-tabs {
+.agent-governance-tabs {
 	margin-bottom: 16px;
 }
 
-.agg-table td,
-.agg-table th {
+.agent-governance-table td,
+.agent-governance-table th {
 	vertical-align: top;
 }
 
-.agg-sub {
+.agent-governance-sub {
 	color: var(--axle-muted);
 	font-size: 12px;
 }
 
-.agg-status-filter {
+.agent-governance-status-filter {
 	margin-bottom: 8px;
 }
 
-.agg-filters {
+.agent-governance-filters {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px;
 	margin-bottom: 12px;
 }
 
-.agg-columns {
+.agent-governance-columns {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 340px;
 	gap: 16px;
@@ -53,106 +53,106 @@
 
 @media (max-width: 1100px) {
 	/* One column, in the order a person needs: what it changes, the decision, then the facts and the raw input. */
-	.agg-columns {
+	.agent-governance-columns {
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
 	}
 
-	.agg-main,
-	.agg-side {
+	.agent-governance-main,
+	.agent-governance-side {
 		display: contents;
 	}
 
-	.agg-no-access {
+	.agent-governance-no-access {
 		order: 0;
 	}
 
-	.agg-preview {
+	.agent-governance-preview {
 		order: 1;
 	}
 
-	.agg-decide {
+	.agent-governance-decide {
 		order: 2;
 	}
 
-	.agg-facts-card {
+	.agent-governance-facts-card {
 		order: 3;
 	}
 
-	.agg-input {
+	.agent-governance-input {
 		order: 4;
 	}
 
-	.agg-result {
+	.agent-governance-result {
 		order: 5;
 	}
 }
 
-.agg-request-title {
+.agent-governance-request-title {
 	display: flex;
 	align-items: center;
 	gap: 10px;
 }
 
-.agg-summary {
+.agent-governance-summary {
 	font-size: 14px;
 	font-weight: 500;
 }
 
-.agg-summary--none {
+.agent-governance-summary--none {
 	color: var(--axle-muted);
 	font-weight: 400;
 }
 
-.agg-field {
+.agent-governance-field {
 	margin: 0 0 14px;
 }
 
-.agg-field__name {
+.agent-governance-field__name {
 	margin: 0 0 4px;
 	font-size: 13px;
 }
 
-.agg-field__diff del,
-.agg-field__diff ins {
+.agent-governance-field__diff del,
+.agent-governance-field__diff ins {
 	max-height: 260px;
 	overflow: auto;
 }
 
-.agg-input__summary {
+.agent-governance-input__summary {
 	cursor: pointer;
 	margin: 0;
 }
 
-.agg-input[open] .agg-input__summary {
+.agent-governance-input[open] .agent-governance-input__summary {
 	margin-bottom: 8px;
 }
 
-.agg-text-diff table.diff {
+.agent-governance-text-diff table.diff {
 	width: 100%;
 }
 
 /* Code, JSON and diffs read left to right in every language. */
-.agg-json,
-.agg-text-diff,
-.agg-wrap code {
+.agent-governance-json,
+.agent-governance-text-diff,
+.agent-governance-wrap code {
 	direction: ltr;
 	text-align: left;
 	unicode-bidi: isolate;
 }
 
 /* Links in table text are underlined, not told apart by colour alone. */
-.agg-table td a:not(.button):not(.row-title),
-.agg-link {
+.agent-governance-table td a:not(.button):not(.row-title),
+.agent-governance-link {
 	text-decoration: underline;
 }
 
-.agg-link {
+.agent-governance-link {
 	white-space: nowrap;
 }
 
-.agg-json {
+.agent-governance-json {
 	max-height: 360px;
 	overflow: auto;
 	margin: 8px 0;
@@ -165,57 +165,57 @@
 	word-break: break-word;
 }
 
-.agg-decide .agg-reject {
+.agent-governance-decide .agent-governance-reject {
 	margin-top: 8px;
 	padding-top: 8px;
 	border-top: 1px solid var(--axle-border);
 }
 
-.agg-plan-skip td {
+.agent-governance-plan-skip td {
 	color: var(--axle-muted);
 }
 
-.agg-other li,
-.agg-calls li {
+.agent-governance-other li,
+.agent-governance-calls li {
 	margin-bottom: 6px;
 }
 
-.agg-calls .agg-sub {
+.agent-governance-calls .agent-governance-sub {
 	display: block;
 }
 
-.agg-rules td {
+.agent-governance-rules td {
 	vertical-align: middle;
 }
 
-.agg-rules .regular-text {
+.agent-governance-rules .regular-text {
 	width: 100%;
 }
 
-.agg-rule:has(input[name$="[remove]"]:checked) {
+.agent-governance-rule:has(input[name$="[remove]"]:checked) {
 	opacity: 0.45;
 }
 
-.agg-known {
+.agent-governance-known {
 	margin: 8px 0 16px;
 }
 
-.agg-known summary {
+.agent-governance-known summary {
 	cursor: pointer;
 }
 
 /* Small screens: each row becomes a card, each cell labelled, as core's list tables do. */
 @media screen and (max-width: 782px) {
-	.agg-stack,
-	.agg-stack tbody,
-	.agg-stack tr,
-	.agg-stack td {
+	.agent-governance-stack,
+	.agent-governance-stack tbody,
+	.agent-governance-stack tr,
+	.agent-governance-stack td {
 		display: block;
 		box-sizing: border-box;
 		width: 100%;
 	}
 
-	.agg-stack thead {
+	.agent-governance-stack thead {
 		position: absolute;
 		overflow: hidden;
 		width: 1px;
@@ -224,16 +224,16 @@
 		white-space: nowrap;
 	}
 
-	.agg-stack tr {
+	.agent-governance-stack tr {
 		padding: 8px 0;
 		border-bottom: 1px solid var(--axle-border);
 	}
 
-	.agg-stack td {
+	.agent-governance-stack td {
 		padding: 4px 12px;
 	}
 
-	.agg-stack td[data-colname]::before {
+	.agent-governance-stack td[data-colname]::before {
 		content: attr(data-colname);
 		display: block;
 		margin-bottom: 2px;
@@ -242,31 +242,31 @@
 		font-weight: 600;
 	}
 
-	.agg-rules .regular-text,
-	.agg-rules select {
+	.agent-governance-rules .regular-text,
+	.agent-governance-rules select {
 		width: 100%;
 		max-width: none;
 	}
 
-	.agg-filters select,
-	.agg-filters input[type="search"] {
+	.agent-governance-filters select,
+	.agent-governance-filters input[type="search"] {
 		flex: 1 1 100%;
 		max-width: none;
 	}
 }
 
-.agg-side .axle-facts {
+.agent-governance-side .axle-facts {
 	grid-template-columns: minmax(6em, max-content) 1fr;
 	gap: 6px 16px;
 }
 
 /* The shared danger button text (#d63638) is 4.4:1 on core's grey button, under the 4.5:1 AA bar. Use the darker error text until axle-ui.css does. */
-.agg-wrap .button.axle-button--danger {
+.agent-governance-wrap .button.axle-button--danger {
 	color: var(--axle-error-text);
 }
 
 /* Policies: a jump list to each card. */
-.agg-jump {
+.agent-governance-jump {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
@@ -274,11 +274,11 @@
 	margin: 0 0 16px;
 }
 
-.agg-jump__label {
+.agent-governance-jump__label {
 	font-weight: 600;
 }
 
-.agg-jump__list {
+.agent-governance-jump__list {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px 16px;
@@ -287,6 +287,6 @@
 	list-style: none;
 }
 
-.agg-policies .axle-card {
+.agent-governance-policies .axle-card {
 	scroll-margin-top: 48px;
 }

@@ -30,19 +30,19 @@ test( 'demo: an agent edit is held, reviewed and approved', async ( { browser } 
 	try {
 		await recordDemo( browser, async ( page, demo ) => {
 			await page.goto( '/wp-admin/' );
-			await expect( page.locator( '.agg-notice' ) ).toBeVisible();
+			await expect( page.locator( '#wp-admin-bar-agent-governance' ) ).toBeVisible();
 			await demo.start();
 			await demo.pause( 1500 );
 
-			// The notice says an agent is waiting.
-			await demo.click( page.locator( '.agg-notice a' ), 300 );
-			await expect( page.locator( '.agg-requests tbody tr' ) ).toHaveCount( 1 );
+			// The toolbar says an agent is waiting.
+			await demo.click( page.locator( '#wp-admin-bar-agent-governance > a' ), 300 );
+			await expect( page.locator( '.agent-governance-requests tbody tr' ) ).toHaveCount( 1 );
 			await demo.pause( 1500 );
 
 			// What would change, before and after.
-			await demo.click( page.locator( '.agg-requests .row-title' ).first(), 300 );
-			await expect( page.locator( '.agg-diff' ) ).toBeVisible();
-			await demo.moveTo( page.locator( '.agg-field' ).first() );
+			await demo.click( page.locator( '.agent-governance-requests .row-title' ).first(), 300 );
+			await expect( page.locator( '.agent-governance-diff' ) ).toBeVisible();
+			await demo.moveTo( page.locator( '.agent-governance-field' ).first() );
 			await demo.pause( 2500 );
 
 			// Approve: it runs now, as Maria.
@@ -52,7 +52,7 @@ test( 'demo: an agent edit is held, reviewed and approved', async ( { browser } 
 
 			// The log has the held call and the approved one.
 			await demo.click( page.getByRole( 'link', { name: 'Activity' } ), 300 );
-			await expect( page.locator( '.agg-activity tbody tr' ).first() ).toContainText( 'Executed' );
+			await expect( page.locator( '.agent-governance-activity tbody tr' ).first() ).toContainText( 'Executed' );
 			await demo.pause( 2500 );
 		} );
 	} finally {

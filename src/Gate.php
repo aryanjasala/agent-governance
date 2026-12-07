@@ -394,10 +394,9 @@ final class Gate {
 		$this->notifier->request_held( $request );
 
 		$message = sprintf(
-			/* translators: 1: request ID, 2: JSON input for the ability. */
-			__( 'This call needs approval from a site administrator before it runs. It was saved as request #%1$d. Nothing has changed yet. Poll the agent-governance/get-request ability with %2$s to see when it is approved, rejected or done, and to get its result.', 'agent-governance' ),
-			$id,
-			(string) wp_json_encode( array( 'id' => $id ) )
+			/* translators: %d: request ID. */
+			__( 'This call needs approval from a person before it runs. It was saved as request #%d. Nothing has changed yet. Do not send it again: a person reviews it in wp-admin, and if they approve it, it runs then.', 'agent-governance' ),
+			$id
 		);
 
 		/**
@@ -417,10 +416,6 @@ final class Gate {
 			array(
 				'status'     => 202,
 				'request_id' => $id,
-				'poll'       => array(
-					'ability' => Abilities::CATEGORY . '/get-request',
-					'input'   => array( 'id' => $id ),
-				),
 			)
 		);
 	}

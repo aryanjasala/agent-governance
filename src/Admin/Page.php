@@ -11,6 +11,7 @@ use AryanX\Axle\AgentGovernance\Approvals;
 use AryanX\Axle\AgentGovernance\Evidence;
 use AryanX\Axle\AgentGovernance\Log;
 use AryanX\Axle\AgentGovernance\Notifier;
+use AryanX\Axle\AgentGovernance\Requirements;
 use AryanX\Axle\AgentGovernance\Requests;
 use AryanX\Axle\AgentGovernance\Review;
 use AryanX\Axle\AgentGovernance\Rollback;
@@ -33,6 +34,16 @@ defined( 'ABSPATH' ) || exit;
 final class Page implements Service {
 
 	public const SLUG = 'agent-governance';
+
+	/**
+	 * Query argument with the code of the message to show after a form.
+	 */
+	public const NOTICE_ARG = 'agent_governance_notice';
+
+	/**
+	 * Query argument with the ID of the rule that was just added.
+	 */
+	public const RULE_ARG = 'agent_governance_rule';
 
 	/**
 	 * Settings.
@@ -186,7 +197,12 @@ final class Page implements Service {
 	 * @return string
 	 */
 	public static function url( string $tab = 'requests', array $args = array() ): string {
-		return add_query_arg( array_merge( array( 'page' => self::SLUG, 'tab' => $tab ), $args ), admin_url( 'tools.php' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Short list.
+		$base = array(
+			'page' => self::SLUG,
+			'tab'  => $tab,
+		);
+
+		return add_query_arg( array_merge( $base, $args ), admin_url( 'tools.php' ) );
 	}
 
 	/**
@@ -196,7 +212,7 @@ final class Page implements Service {
 	 * @return string
 	 */
 	public static function request_url( int $id ): string {
-		return self::url( 'requests', array( 'request' => $id ) );
+		return self::url( 'requests', array( 'agent_governance_request' => $id ) );
 	}
 
 	/**
@@ -258,8 +274,7 @@ final class Page implements Service {
 	 * @return string
 	 */
 	private function tab(): string {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks the tab to show.
-		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'requests';
+		$tab = Request::key( 'tab' );
 
 		return in_array( $tab, array( 'requests', 'activity', 'sessions', 'policies' ), true ) ? $tab : 'requests';
 	}
@@ -286,14 +301,15 @@ final class Page implements Service {
 			$tabs['policies'] = __( 'Policies', 'agent-governance' );
 		}
 
-		echo '<div class="wrap axle-ui agg-wrap" data-agg-pending="' . (int) $count . '" data-agg-tab="' . esc_attr( $tab ) . '" data-agg-cancel="' . esc_attr__( 'Cancel', 'agent-governance' ) . '" data-agg-busy="' . esc_attr__( 'Trying the policy on past calls.', 'agent-governance' ) . '">';
+		echo '<div class="wrap axle-ui agent-governance-wrap" data-agent-governance-pending="' . (int) $count . '" data-agent-governance-tab="' . esc_attr( $tab ) . '" data-agent-governance-cancel="' . esc_attr__( 'Cancel', 'agent-governance' ) . '" data-agent-governance-busy="' . esc_attr__( 'Trying the policy on past calls.', 'agent-governance' ) . '">';
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Agent Governance', 'agent-governance' ) . '</h1>';
 		$this->render_pause( false );
 		echo '<hr class="wp-header-end">';
 		$this->render_pause( true );
 		$this->render_message();
+		$this->render_requirements();
 
-		echo '<nav class="nav-tab-wrapper agg-tabs">';
+		echo '<nav class="nav-tab-wrapper agent-governance-tabs">';
 		foreach ( $tabs as $key => $label ) {
 			printf( '<a href="%1$s" class="nav-tab%2$s"%3$s>%4$s</a>', esc_url( self::url( $key ) ), $key === $tab ? ' nav-tab-active' : '', $key === $tab ? ' aria-current="page"' : '', esc_html( $label ) );
 		}
@@ -308,7 +324,7 @@ final class Page implements Service {
 			echo '<p class="axle-intro">' . esc_html( $intros[ $tab ] ) . '</p>';
 		}
 
-		if ( 'requests' === $tab && ! isset( $_GET['request'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks what to show.
+		if ( 'requests' === $tab && ! Request::has( 'agent_governance_request' ) ) {
 			$this->render_steps();
 		}
 
@@ -351,10 +367,10 @@ final class Page implements Service {
 
 		if ( $paused ) {
 			$by = get_userdata( (int) $this->settings->get( 'paused_by' ) );
-			echo '<div class="notice notice-warning inline agg-paused" role="status"><p><strong>' . esc_html__( 'Agent writes are paused.', 'agent-governance' ) . '</strong> ';
+			echo '<div class="notice notice-warning inline agent-governance-paused" role="status"><p><strong>' . esc_html__( 'Agent writes are paused.', 'agent-governance' ) . '</strong> ';
 			if ( $by ) {
 				/* translators: %s: user name. */
-				echo esc_html( sprintf( __( 'Paused by %s.', 'agent-governance' ), $by->display_name ) ) . ' ' . AxleUi::relative_time( (int) $this->settings->get( 'paused_at' ) ) . '. '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+				echo esc_html( sprintf( __( 'Paused by %s.', 'agent-governance' ), $by->display_name ) ) . ' ' . wp_kses( AxleUi::relative_time( (int) $this->settings->get( 'paused_at' ) ), Display::allowed_html() ) . '. ';
 			}
 			echo esc_html__( 'Agents can still read; every write is refused.', 'agent-governance' );
 			echo '</p>';
@@ -362,12 +378,16 @@ final class Page implements Service {
 
 		if ( $can ) {
 			printf(
-				'<form method="post" action="%1$s" class="agg-pause-form"><input type="hidden" name="action" value="agent_governance_pause"><input type="hidden" name="do" value="%2$s">%3$s<button type="submit" class="%4$s" data-agg-confirm="%5$s" data-agg-action="%2$s">%6$s</button></form>',
+				'<form method="post" action="%1$s" class="agent-governance-pause-form"><input type="hidden" name="action" value="agent_governance_pause"><input type="hidden" name="agent_governance_do" value="%2$s">',
 				esc_url( admin_url( 'admin-post.php' ) ),
-				esc_attr( $paused ? 'resume' : 'pause' ),
-				wp_nonce_field( 'agent_governance_pause', '_wpnonce', true, false ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core's nonce field.
-				esc_attr( $paused ? 'button' : 'page-title-action agg-pause-button' ),
+				esc_attr( $paused ? 'resume' : 'pause' )
+			);
+			wp_nonce_field( 'agent_governance_pause' );
+			printf(
+				'<button type="submit" class="%1$s" data-agent-governance-confirm="%2$s" data-agent-governance-action="%3$s">%4$s</button></form>',
+				esc_attr( $paused ? 'button' : 'page-title-action agent-governance-pause-button' ),
 				esc_attr( $confirm ),
+				esc_attr( $paused ? 'resume' : 'pause' ),
 				esc_html( $paused ? __( 'Resume agent writes', 'agent-governance' ) : __( 'Pause agent writes', 'agent-governance' ) )
 			);
 		}
@@ -381,10 +401,7 @@ final class Page implements Service {
 	 * The message after a form was handled.
 	 */
 	private function render_message(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display-only values set by our own redirect.
-		$code  = isset( $_GET['agg_msg'] ) ? sanitize_key( wp_unslash( $_GET['agg_msg'] ) ) : '';
-		$extra = isset( $_GET['agg_detail'] ) ? sanitize_text_field( wp_unslash( $_GET['agg_detail'] ) ) : '';
-		// phpcs:enable
+		$code = Request::key( self::NOTICE_ARG );
 		if ( '' === $code ) {
 			return;
 		}
@@ -410,36 +427,86 @@ final class Page implements Service {
 			return;
 		}
 
-		// An added rule can be taken out again.
-		$undo = '';
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only value set by our own redirect.
-		$rule_id = isset( $_GET['agg_rule'] ) ? sanitize_key( wp_unslash( $_GET['agg_rule'] ) ) : '';
-		if ( 'rule_added' === $code && '' !== $rule_id && current_user_can( self::settings_capability() ) ) {
-			$undo = sprintf( ' <a href="%1$s">%2$s</a>', esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=agent_governance_undo_rule&rule=' . $rule_id ), 'agent_governance_undo_rule_' . $rule_id ) ), esc_html__( 'Undo', 'agent-governance' ) );
-		}
+		// The details were kept for this person by the handler, never read from the address.
+		$extra = self::take_detail();
+		$text  = $messages[ $code ][1] . ( '' !== $extra ? ' ' . $extra : '' );
 
 		printf(
-			'<div class="notice notice-%1$s is-dismissible agg-message" data-agg-speak="%4$s"><p>%2$s%3$s%5$s</p></div>',
+			'<div class="notice notice-%1$s is-dismissible agent-governance-message" data-agent-governance-speak="%2$s"><p>%3$s',
 			esc_attr( $messages[ $code ][0] ),
-			esc_html( $messages[ $code ][1] ),
-			'' !== $extra ? ' ' . esc_html( $extra ) : '',
-			esc_attr( $messages[ $code ][1] . ( '' !== $extra ? ' ' . $extra : '' ) ),
-			$undo // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			esc_attr( $text ),
+			esc_html( $text )
 		);
+
+		// An added rule can be taken out again.
+		$rule_id = Request::key( self::RULE_ARG );
+		if ( 'rule_added' === $code && '' !== $rule_id && current_user_can( self::settings_capability() ) ) {
+			$undo = add_query_arg(
+				array(
+					'action'       => 'agent_governance_undo_rule',
+					self::RULE_ARG => $rule_id,
+				),
+				admin_url( 'admin-post.php' )
+			);
+			printf( ' <a href="%1$s">%2$s</a>', esc_url( wp_nonce_url( $undo, 'agent_governance_undo_rule_' . $rule_id ) ), esc_html__( 'Undo', 'agent-governance' ) );
+		}
+
+		echo '</p></div>';
+	}
+
+	/**
+	 * Warns, on this screen only, when ability calls cannot be guarded.
+	 */
+	private function render_requirements(): void {
+		$message = Requirements::message();
+		if ( '' === $message ) {
+			return;
+		}
+
+		echo '<div class="notice notice-warning is-dismissible inline agent-governance-requirements"><p>' . esc_html( $message ) . '</p></div>';
+	}
+
+	/**
+	 * Keeps the details of a message for the current person, for the next screen.
+	 *
+	 * @param string $detail Plain text.
+	 */
+	private static function keep_detail( string $detail ): void {
+		set_transient( 'agent_governance_detail_' . get_current_user_id(), $detail, 5 * MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * The details kept for the current person, once.
+	 *
+	 * @return string Plain text.
+	 */
+	private static function take_detail(): string {
+		$key    = 'agent_governance_detail_' . get_current_user_id();
+		$detail = get_transient( $key );
+		if ( false === $detail ) {
+			return '';
+		}
+
+		delete_transient( $key );
+
+		return sanitize_text_field( (string) $detail );
 	}
 
 	/**
 	 * Approve or reject.
 	 */
 	public function handle_decide(): void {
-		$id = isset( $_POST['request'] ) ? absint( $_POST['request'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked on the next line.
+		$id = isset( $_POST['agent_governance_request'] ) ? absint( $_POST['agent_governance_request'] ) : 0;
 		check_admin_referer( 'agent_governance_decide_' . $id );
 		if ( ! current_user_can( Notifier::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to decide agent requests.', 'agent-governance' ), 403 );
 		}
 
-		$decision = isset( $_POST['decision'] ) ? sanitize_key( wp_unslash( $_POST['decision'] ) ) : '';
-		$reason   = isset( $_POST['reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reason'] ) ) : '';
+		$decision = isset( $_POST['agent_governance_decision'] ) ? sanitize_key( wp_unslash( $_POST['agent_governance_decision'] ) ) : '';
+		$reason   = isset( $_POST['agent_governance_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['agent_governance_reason'] ) ) : '';
+		if ( ! in_array( $decision, array( 'approve', 'reject' ), true ) ) {
+			$this->back( self::request_url( $id ), 'error' );
+		}
 
 		$result = 'approve' === $decision
 			? $this->approvals->approve( $id, get_current_user_id() )
@@ -456,7 +523,7 @@ final class Page implements Service {
 	 * Roll back a session.
 	 */
 	public function handle_rollback(): void {
-		$session = isset( $_POST['session'] ) ? sanitize_text_field( wp_unslash( $_POST['session'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked on the next line.
+		$session = isset( $_POST['agent_governance_session'] ) ? sanitize_text_field( wp_unslash( $_POST['agent_governance_session'] ) ) : '';
 		check_admin_referer( 'agent_governance_rollback_' . $session );
 		if ( ! current_user_can( Notifier::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to roll back agent sessions.', 'agent-governance' ), 403 );
@@ -480,7 +547,7 @@ final class Page implements Service {
 			);
 		}
 
-		$this->back( self::url( 'sessions', array( 'session' => $session ) ), 'rolled_back', $detail );
+		$this->back( self::url( 'sessions', array( 'agent_governance_session' => $session ) ), 'rolled_back', $detail );
 	}
 
 	/**
@@ -492,7 +559,7 @@ final class Page implements Service {
 			wp_die( esc_html__( 'Sorry, you are not allowed to pause agents.', 'agent-governance' ), 403 );
 		}
 
-		$resume = isset( $_POST['do'] ) && 'resume' === sanitize_key( wp_unslash( $_POST['do'] ) );
+		$resume = isset( $_POST['agent_governance_do'] ) && 'resume' === sanitize_key( wp_unslash( $_POST['agent_governance_do'] ) );
 		if ( $resume ) {
 			$this->settings->resume( get_current_user_id() );
 		} else {
@@ -513,7 +580,7 @@ final class Page implements Service {
 		}
 
 		$posted = $this->posted_policy();
-		$url    = isset( $_POST['webhook_url'] ) ? Settings::clean_webhook_url( sanitize_text_field( wp_unslash( $_POST['webhook_url'] ) ) ) : '';
+		$url    = isset( $_POST['agent_governance_webhook_url'] ) ? Settings::clean_webhook_url( sanitize_text_field( wp_unslash( $_POST['agent_governance_webhook_url'] ) ) ) : '';
 
 		// The webhook shows details only for what the person who set it up could open.
 		$by = $url === $this->settings->get( 'webhook_url' ) && (int) $this->settings->get( 'webhook_by' ) > 0 ? (int) $this->settings->get( 'webhook_by' ) : get_current_user_id();
@@ -521,14 +588,14 @@ final class Page implements Service {
 		$this->settings->update(
 			array(
 				'rate_limit'     => $posted['rate_limit'],
-				'retention_days' => isset( $_POST['retention_days'] ) ? absint( $_POST['retention_days'] ) : 30,
-				'email'          => ! empty( $_POST['email'] ),
-				'notice'         => ! empty( $_POST['notice'] ),
+				'retention_days' => isset( $_POST['agent_governance_retention_days'] ) ? absint( $_POST['agent_governance_retention_days'] ) : 30,
+				'email'          => ! empty( $_POST['agent_governance_email'] ),
+				'notice'         => ! empty( $_POST['agent_governance_notice'] ),
 				'webhook_url'    => $url,
-				'webhook_format' => isset( $_POST['webhook_format'] ) ? sanitize_key( wp_unslash( $_POST['webhook_format'] ) ) : 'json',
+				'webhook_format' => isset( $_POST['agent_governance_webhook_format'] ) ? sanitize_key( wp_unslash( $_POST['agent_governance_webhook_format'] ) ) : 'json',
 				'webhook_by'     => '' === $url ? 0 : $by,
-				'batch_minutes'  => isset( $_POST['batch_minutes'] ) ? absint( $_POST['batch_minutes'] ) : 5,
-				'reminder_hours' => isset( $_POST['reminder_hours'] ) ? absint( $_POST['reminder_hours'] ) : 4,
+				'batch_minutes'  => isset( $_POST['agent_governance_batch_minutes'] ) ? absint( $_POST['agent_governance_batch_minutes'] ) : 5,
+				'reminder_hours' => isset( $_POST['agent_governance_reminder_hours'] ) ? absint( $_POST['agent_governance_reminder_hours'] ) : 4,
 				'defaults'       => $posted['defaults'],
 			)
 		);
@@ -536,7 +603,7 @@ final class Page implements Service {
 		$rules = $posted['rules'];
 		$this->settings->save_rules( $rules );
 
-		if ( ! empty( $_POST['send_test'] ) ) {
+		if ( ! empty( $_POST['agent_governance_send_test'] ) ) {
 			if ( '' === $url ) {
 				$this->back( self::url( 'policies' ), 'webhook_none' );
 			}
@@ -549,30 +616,29 @@ final class Page implements Service {
 
 	/**
 	 * The policy fields of the Policies form: rules, what happens when no rule matches and the rate limit.
-	 * The caller has checked the nonce and the capability.
+	 * The caller has checked the capability.
 	 *
 	 * @return array{rules: array[], defaults: array, rate_limit: int}
 	 */
 	private function posted_policy(): array {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- The caller checked the nonce.
-		// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each field is sanitised below and again in Settings.
-		$defaults = isset( $_POST['defaults'] ) && is_array( $_POST['defaults'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['defaults'] ) ) : array();
-		$posted   = isset( $_POST['rules'] ) && is_array( $_POST['rules'] ) ? wp_unslash( $_POST['rules'] ) : array();
-		$limit    = isset( $_POST['rate_limit'] ) ? absint( $_POST['rate_limit'] ) : 60;
-		// phpcs:enable
+		check_admin_referer( 'agent_governance_policies' );
 
-		$rules = array();
-		foreach ( (array) $posted as $rule ) {
-			if ( ! is_array( $rule ) || ! empty( $rule['remove'] ) ) {
-				continue;
+		$defaults = isset( $_POST['agent_governance_defaults'] ) && is_array( $_POST['agent_governance_defaults'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['agent_governance_defaults'] ) ) : array();
+		$limit    = isset( $_POST['agent_governance_rate_limit'] ) ? absint( $_POST['agent_governance_rate_limit'] ) : 60;
+		$rules    = array();
+		if ( isset( $_POST['agent_governance_rules'] ) && is_array( $_POST['agent_governance_rules'] ) ) {
+			foreach ( map_deep( wp_unslash( $_POST['agent_governance_rules'] ), 'sanitize_text_field' ) as $rule ) {
+				if ( ! is_array( $rule ) || ! empty( $rule['remove'] ) ) {
+					continue;
+				}
+				$rules[] = array(
+					'id'      => sanitize_key( (string) ( $rule['id'] ?? '' ) ),
+					'scope'   => sanitize_key( (string) ( $rule['scope'] ?? '' ) ),
+					'subject' => (string) ( $rule['subject'] ?? '' ),
+					'pattern' => (string) ( $rule['pattern'] ?? '' ),
+					'action'  => sanitize_key( (string) ( $rule['action'] ?? '' ) ),
+				);
 			}
-			$rules[] = array(
-				'id'      => sanitize_key( (string) ( $rule['id'] ?? '' ) ),
-				'scope'   => sanitize_key( (string) ( $rule['scope'] ?? '' ) ),
-				'subject' => sanitize_text_field( (string) ( $rule['subject'] ?? '' ) ),
-				'pattern' => sanitize_text_field( (string) ( $rule['pattern'] ?? '' ) ),
-				'action'  => sanitize_key( (string) ( $rule['action'] ?? '' ) ),
-			);
 		}
 
 		return array(
@@ -589,8 +655,7 @@ final class Page implements Service {
 	private function render_policies(): void {
 		$view = new PoliciesView( $this->settings, $this->log, $this->simulator );
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked below, when the form was posted.
-		if ( ! isset( $_POST['agg_try'] ) ) {
+		if ( ! isset( $_POST['agent_governance_try'] ) ) {
 			$view->render();
 			return;
 		}
@@ -598,7 +663,7 @@ final class Page implements Service {
 		check_admin_referer( 'agent_governance_policies' );
 
 		$posted = $this->posted_policy();
-		$days   = Simulator::days( isset( $_POST['try_days'] ) ? absint( $_POST['try_days'] ) : 0 );
+		$days   = Simulator::days( isset( $_POST['agent_governance_try_days'] ) ? absint( $_POST['agent_governance_try_days'] ) : 0 );
 		$draft  = $this->simulator->draft( $posted );
 		$result = $this->simulator->run(
 			array(
@@ -625,7 +690,9 @@ final class Page implements Service {
 		$steps = array(
 			array(
 				'title' => __( 'Connect an agent', 'agent-governance' ),
-				'text'  => __( 'An agent counts once it calls the site with an application password or through the MCP adapter. Create an application password in your profile.', 'agent-governance' ),
+				'text'  => Requirements::mcp_adapter()
+					? __( 'An agent counts once it calls the site with an application password or through the MCP adapter. Create an application password in your profile.', 'agent-governance' )
+					: __( 'An agent counts once it calls the site with an application password. Create one in your profile. The MCP adapter plugin is not active, so agents cannot connect through MCP until you install it.', 'agent-governance' ),
 				'done'  => (bool) $this->log->identities(),
 				'url'   => admin_url( 'profile.php#application-passwords-section' ),
 				'label' => __( 'Create an application password', 'agent-governance' ),
@@ -641,7 +708,7 @@ final class Page implements Service {
 				'title' => __( 'Try a policy on past calls', 'agent-governance' ),
 				'text'  => __( 'See what a rule would have held, allowed or refused over the last 30 days before you switch it on.', 'agent-governance' ),
 				'done'  => (bool) get_user_meta( $user, 'agent_governance_tried_policy', true ),
-				'url'   => self::url( 'policies' ) . '#agg-try',
+				'url'   => self::url( 'policies' ) . '#agent-governance-try',
 				'label' => __( 'Try a policy', 'agent-governance' ),
 			),
 		);
@@ -656,31 +723,30 @@ final class Page implements Service {
 			return;
 		}
 
-		echo '<section class="axle-card agg-steps" aria-labelledby="agg-steps-title"><h2 class="axle-card__title" id="agg-steps-title">' . esc_html__( 'Get started', 'agent-governance' ) . '</h2><ol class="axle-steps">';
+		echo '<section class="axle-card agent-governance-steps" aria-labelledby="agent-governance-steps-title"><h2 class="axle-card__title" id="agent-governance-steps-title">' . esc_html__( 'Get started', 'agent-governance' ) . '</h2><ol class="axle-steps">';
 		foreach ( $steps as $step ) {
 			printf(
-				'<li class="axle-step"><div class="axle-step__body"><strong class="axle-step__title">%1$s</strong><p>%2$s</p></div>%3$s</li>',
+				'<li class="axle-step"><div class="axle-step__body"><strong class="axle-step__title">%1$s</strong><p>%2$s</p></div>',
 				esc_html( $step['title'] ),
-				esc_html( $step['text'] ),
-				$step['done']
-					? '<span class="axle-badge axle-badge--good">' . esc_html__( 'Done', 'agent-governance' ) . '</span>'
-					: sprintf( '<a class="button" href="%1$s">%2$s</a>', esc_url( $step['url'] ), esc_html( $step['label'] ) )
+				esc_html( $step['text'] )
 			);
+			if ( $step['done'] ) {
+				echo '<span class="axle-badge axle-badge--good">' . esc_html__( 'Done', 'agent-governance' ) . '</span>';
+			} else {
+				printf( '<a class="button" href="%1$s">%2$s</a>', esc_url( $step['url'] ), esc_html( $step['label'] ) );
+			}
+			echo '</li>';
 		}
 		echo '</ol>';
-		printf(
-			'<form method="post" action="%1$s"><input type="hidden" name="action" value="agent_governance_dismiss_steps">%2$s<p><button type="submit" class="button-link">%3$s</button></p></form></section>',
-			esc_url( admin_url( 'admin-post.php' ) ),
-			wp_nonce_field( 'agent_governance_dismiss_steps', '_wpnonce', true, false ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core's nonce field.
-			esc_html__( 'Hide this', 'agent-governance' )
-		);
+		printf( '<form method="post" action="%1$s"><input type="hidden" name="action" value="agent_governance_dismiss_steps">', esc_url( admin_url( 'admin-post.php' ) ) );
+		wp_nonce_field( 'agent_governance_dismiss_steps' );
+		printf( '<p><button type="submit" class="button-link">%1$s</button></p></form></section>', esc_html__( 'Hide this', 'agent-governance' ) );
 	}
 
 	/**
 	 * Help tabs for the screen: an overview, and one tab for each job of the tab being shown.
 	 */
 	public function help(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which help to show.
 		$tab = $this->tab();
 
 		$tabs = array(
@@ -749,7 +815,7 @@ final class Page implements Service {
 	 * Adds a suggested allow rule.
 	 */
 	public function handle_accept_suggestion(): void {
-		$key = isset( $_POST['suggestion'] ) ? sanitize_key( wp_unslash( $_POST['suggestion'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked on the next line.
+		$key = isset( $_POST['agent_governance_suggestion'] ) ? sanitize_key( wp_unslash( $_POST['agent_governance_suggestion'] ) ) : '';
 		check_admin_referer( 'agent_governance_suggestion_' . $key );
 		if ( ! current_user_can( self::settings_capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
@@ -761,7 +827,11 @@ final class Page implements Service {
 			$this->back( self::url( 'requests' ), 'error', __( 'That suggestion is no longer valid. Nothing was changed.', 'agent-governance' ) );
 		}
 
-		wp_safe_redirect( add_query_arg( array( 'agg_msg' => 'rule_added', 'agg_rule' => $rule['id'] ), self::url( 'requests' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Short list.
+		$args = array(
+			self::NOTICE_ARG => 'rule_added',
+			self::RULE_ARG   => $rule['id'],
+		);
+		wp_safe_redirect( add_query_arg( $args, self::url( 'requests' ) ) );
 		exit;
 	}
 
@@ -769,7 +839,7 @@ final class Page implements Service {
 	 * Hides a suggestion for the current user.
 	 */
 	public function handle_dismiss_suggestion(): void {
-		$key = isset( $_POST['suggestion'] ) ? sanitize_key( wp_unslash( $_POST['suggestion'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked on the next line.
+		$key = isset( $_POST['agent_governance_suggestion'] ) ? sanitize_key( wp_unslash( $_POST['agent_governance_suggestion'] ) ) : '';
 		check_admin_referer( 'agent_governance_suggestion_' . $key );
 		if ( ! current_user_can( self::settings_capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
@@ -783,7 +853,7 @@ final class Page implements Service {
 	 * Takes an added rule out again.
 	 */
 	public function handle_undo_rule(): void {
-		$id = isset( $_GET['rule'] ) ? sanitize_key( wp_unslash( $_GET['rule'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Checked on the next line.
+		$id = isset( $_GET[ self::RULE_ARG ] ) ? sanitize_key( wp_unslash( $_GET[ self::RULE_ARG ] ) ) : '';
 		check_admin_referer( 'agent_governance_undo_rule_' . $id );
 		if ( ! current_user_can( self::settings_capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
@@ -810,7 +880,7 @@ final class Page implements Service {
 	 * Sends the signed evidence file of a session.
 	 */
 	public function handle_evidence(): void {
-		$session = isset( $_POST['session'] ) ? sanitize_text_field( wp_unslash( $_POST['session'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked on the next line.
+		$session = isset( $_POST['agent_governance_session'] ) ? sanitize_text_field( wp_unslash( $_POST['agent_governance_session'] ) ) : '';
 		check_admin_referer( 'agent_governance_evidence_' . $session );
 		if ( ! current_user_can( Notifier::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to see agent activity.', 'agent-governance' ), 403 );
@@ -824,7 +894,9 @@ final class Page implements Service {
 		nocache_headers();
 		header( 'Content-Type: application/json; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="agent-session-evidence-' . gmdate( 'Ymd-His' ) . '.json"' );
-		echo Evidence::encode( $file ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A JSON file, not HTML.
+		header( 'X-Content-Type-Options: nosniff' );
+		// A JSON file with its own content type. These are the same bytes as Evidence::encode(), which the signature covers.
+		echo wp_json_encode( $file, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		exit;
 	}
 
@@ -836,12 +908,11 @@ final class Page implements Service {
 	 * @param string $detail Extra text.
 	 */
 	private function back( string $url, string $code, string $detail = '' ): void {
-		$args = array( 'agg_msg' => $code );
 		if ( '' !== $detail ) {
-			$args['agg_detail'] = rawurlencode( $detail );
+			self::keep_detail( $detail );
 		}
 
-		wp_safe_redirect( add_query_arg( $args, remove_query_arg( array( 'agg_msg', 'agg_detail' ), $url ) ) );
+		wp_safe_redirect( add_query_arg( self::NOTICE_ARG, $code, remove_query_arg( array( self::NOTICE_ARG, self::RULE_ARG ), $url ) ) );
 		exit;
 	}
 }

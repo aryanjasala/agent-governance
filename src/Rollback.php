@@ -57,8 +57,8 @@ final class Rollback {
 			$changes = json_decode( (string) $row['changes'], true );
 			$changes = is_array( $changes ) ? $changes : array();
 
-			// A call that failed without touching a post, or one of this plugin's own, changed nothing to undo.
-			if ( ! $changes && ( 'ok' !== $row['result'] || Policy::is_own( (string) $row['target'] ) ) ) {
+			// A call that failed without touching a post changed nothing to undo.
+			if ( ! $changes && 'ok' !== $row['result'] ) {
 				continue;
 			}
 
@@ -373,6 +373,6 @@ final class Rollback {
 		 *
 		 * @param string $url Default Activity Log with Undo's screen when it is active, otherwise empty.
 		 */
-		return esc_url_raw( (string) apply_filters( 'agent_governance_undo_url', $url ) );
+		return sanitize_url( (string) apply_filters( 'agent_governance_undo_url', $url ) );
 	}
 }
