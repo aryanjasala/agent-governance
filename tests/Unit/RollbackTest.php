@@ -174,7 +174,7 @@ final class RollbackTest extends AgentTestCase {
 			),
 			$this->log_row( array( 'id' => 5, 'target' => '/wp/v2/settings', 'changes' => null ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 			$this->log_row( array( 'id' => 6, 'target' => '/wp/v2/users/3', 'result' => 'rest_forbidden' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-			$this->log_row( array( 'id' => 7, 'target' => 'agent-governance/decide-request', 'source' => 'ability' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+			$this->log_row( array( 'id' => 7, 'target' => 'my-plugin/save', 'source' => 'ability', 'result' => 'ability_invalid_input' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 			$this->log_row( array( 'id' => 8, 'changes' => '[{"post_id":9,"action":"deleted","title":"Gone"}]' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 			$this->log_row( array( 'id' => 9, 'rolled_back' => '2026-10-23 00:00:00', 'changes' => '[{"post_id":6,"action":"updated"}]' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		);

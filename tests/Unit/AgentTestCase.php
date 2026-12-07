@@ -7,7 +7,6 @@
 
 namespace AryanX\Axle\AgentGovernance\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Abilities;
 use AryanX\Axle\AgentGovernance\Approvals;
 use AryanX\Axle\AgentGovernance\Classifier;
 use AryanX\Axle\AgentGovernance\Context;
@@ -169,6 +168,12 @@ abstract class AgentTestCase extends TestCase {
 				},
 				'esc_url_raw'              => static function ( $url ) {
 					return (string) $url;
+				},
+				'sanitize_url'             => static function ( $url ) {
+					return (string) $url;
+				},
+				'wp_kses'                  => static function ( $html ) {
+					return (string) $html;
 				},
 				'sanitize_email'           => static function ( $email ) {
 					return trim( (string) $email );
@@ -339,14 +344,5 @@ abstract class AgentTestCase extends TestCase {
 			),
 			$overrides
 		);
-	}
-
-	/**
-	 * The abilities category, for tests that need the constant loaded.
-	 *
-	 * @return string
-	 */
-	protected function own(): string {
-		return Abilities::CATEGORY;
 	}
 }

@@ -109,24 +109,27 @@ final class PolicyTest extends AgentTestCase {
 		$this->assertSame( Settings::DENY, $this->policy->decide( $this->call( 'my/save' ), $this->agent() )['action'] );
 	}
 
-	public function test_agent_governance_abilities_always_run(): void {
-		$this->options['agent_governance_settings'] = array( 'paused' => true );
+	public function test_an_agent_cannot_switch_the_plugin_off_without_a_person(): void {
 		$this->rules(
 			array(
 				array(
 					'scope'   => 'default',
 					'pattern' => '*',
-					'action'  => 'deny',
+					'action'  => 'allow',
 				),
 			)
 		);
 
-		$decision = $this->policy->decide( $this->call( $this->own() . '/get-request', 'readonly', 'GET' ), $this->agent() );
+		foreach ( array( 'POST' => 'write', 'PUT' => 'write', 'DELETE' => 'destructive' ) as $method => $kind ) {
+			$decision = $this->policy->decide( $this->call( '/wp/v2/plugins/agent-governance/agent-governance', $kind, $method ), $this->agent() );
+			$this->assertSame( Settings::REQUIRE_APPROVAL, $decision['action'], $method . ' waits for a person, whatever the rules say.' );
+			$this->assertSame( 'self', $decision['reason'] );
+		}
 
-		$this->assertSame( Settings::ALLOW, $decision['action'] );
-		$this->assertSame( 'own', $decision['reason'] );
-		$this->assertTrue( Policy::is_own( 'agent-governance/decide-request' ) );
-		$this->assertFalse( Policy::is_own( 'agent-governance-x/decide' ) );
+		$this->assertSame( Settings::REQUIRE_APPROVAL, $this->policy->decide( $this->call( '/wp/v2/plugins/agent-governance%2Fagent-governance', 'write' ), $this->agent() )['action'], 'An encoded slash is the same plugin.' );
+		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( '/wp/v2/plugins/agent-governance/agent-governance', 'readonly', 'GET' ), $this->agent() )['action'], 'Reading its status is fine.' );
+		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( '/wp/v2/plugins/hello-dolly/hello', 'write' ), $this->agent() )['action'], 'Other plugins follow the rules.' );
+		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( 'agent-governance/agent-governance', 'write' ), $this->agent() )['action'], 'Only the REST plugins endpoint.' );
 	}
 
 	public function test_the_pause_refuses_writes_but_not_reads(): void {
@@ -166,7 +169,6 @@ final class PolicyTest extends AgentTestCase {
 		$this->assertSame( Settings::DENY, $decision['action'] );
 		$this->assertSame( 'rate_limit', $decision['reason'] );
 		$this->assertStringContainsString( "identity = 'app:aaaa-1111'", $this->wpdb->queries[0] );
-		$this->assertStringContainsString( "NOT LIKE 'agent-governance/%'", $this->wpdb->queries[0], 'Polling its own requests does not count.' );
 	}
 
 	public function test_under_the_rate_limit_calls_go_on(): void {

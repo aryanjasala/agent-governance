@@ -14,8 +14,8 @@ const RESET_OPTIONS = [
 	'agent_governance_last_notified',
 	'agent_governance_reminded',
 	'agent_governance_webhook_status',
-	'agg_fixture_mail',
-	'agg_fixture_hooks',
+	'agent_governance_fixture_mail',
+	'agent_governance_fixture_hooks',
 ];
 
 /** Application passwords this suite made, removed again at the end. */
@@ -67,8 +67,18 @@ async function agent( name ) {
 			'GET' === method
 				? call( 'GET', `/wp-abilities/v1/abilities/${ ability }/run`, null, Object.entries( input ).map( ( [ k, v ] ) => `input[${ k }]=${ encodeURIComponent( v ) }` ).join( '&' ) )
 				: call( method, `/wp-abilities/v1/abilities/${ ability }/run`, { input } ),
-		poll: ( id ) => call( 'GET', '/wp-abilities/v1/abilities/agent-governance/get-request/run', null, `input[id]=${ id }` ),
 	};
+}
+
+/**
+ * A held request as the queue stores it: its status, the reason it was rejected and its result.
+ *
+ * @param {number} id Request ID.
+ */
+function request( id ) {
+	const [ status, reason, result ] = sql( `SELECT status, reason, result FROM wp_agent_governance_requests WHERE id = ${ Number( id ) }` )[ 0 ] || [];
+
+	return { status, reason, result: result && 'NULL' !== result ? JSON.parse( result ) : null };
 }
 
 /** Back to the defaults: no rules, not paused, no rate limit in the way. */
@@ -113,7 +123,7 @@ test.describe( 'Agent Governance', () => {
 		const logBefore = Number( one( 'SELECT COUNT(*) FROM wp_agent_governance_log' ) );
 
 		// The cookie and a REST nonce, the way wp-admin and the other plugins' screens call abilities.
-		const response = await rest( 'POST', '/wp-abilities/v1/abilities/agg-fixture/trash-post/run', { input: { id } } );
+		const response = await rest( 'POST', '/wp-abilities/v1/abilities/agent-governance-fixture/trash-post/run', { input: { id } } );
 
 		expect( response.status ).toBe( 200 );
 		expect( response.body ).toEqual( { trashed: true } );
@@ -122,28 +132,30 @@ test.describe( 'Agent Governance', () => {
 		expect( Number( one( 'SELECT COUNT(*) FROM wp_agent_governance_log' ) ) ).toBe( logBefore );
 	} );
 
-	test( 'a destructive ability is held, approved in wp-admin, and the agent gets the result', async ( { page } ) => {
+	test( 'a destructive ability is held, approved in wp-admin, and runs then', async ( { page } ) => {
 		const bot = await agent( 'approval-bot' );
 		const id = newPost( 'Spring sale' );
 
-		const held = await bot.ability( 'agg-fixture/trash-post', { id } );
+		const held = await bot.ability( 'agent-governance-fixture/trash-post', { id } );
 		expect( held.status ).toBe( 202 );
 		expect( held.body.code ).toBe( 'agent_governance_pending' );
 		const requestId = held.body.data.request_id;
 		expect( held.body.message ).toContain( `request #${ requestId }` );
-		expect( held.body.data.poll.ability ).toBe( 'agent-governance/get-request' );
+		expect( held.body.message ).toContain( 'a person reviews it in wp-admin' );
+		expect( held.body.data.poll ).toBeUndefined();
 
 		// Nothing changed yet, the request waits, and the approver got an email.
 		expect( post( id, 'post_status' ) ).toBe( 'publish' );
 		expect( one( `SELECT status FROM wp_agent_governance_requests WHERE id = ${ requestId }` ) ).toBe( 'pending' );
 		expect( one( `SELECT identity FROM wp_agent_governance_requests WHERE id = ${ requestId }` ) ).toBe( bot.identity );
-		expect( option( 'agg_fixture_mail' )[ 0 ].to ).toEqual( [ 'admin@example.com' ] );
-		expect( option( 'agg_fixture_mail' )[ 0 ].subject ).toContain( `Agent request #${ requestId } needs approval` );
-		expect( ( await bot.poll( requestId ) ).body.status ).toBe( 'pending' );
+		expect( option( 'agent_governance_fixture_mail' )[ 0 ].to ).toEqual( [ 'admin@example.com' ] );
+		expect( option( 'agent_governance_fixture_mail' )[ 0 ].subject ).toContain( `Agent request #${ requestId } needs approval` );
+		expect( request( requestId ).status ).toBe( 'pending' );
 
-		// The approver sees the badge, the request and its preview.
+		// The approver sees the count in the toolbar, and no notice outside the plugin screen.
 		await page.goto( '/wp-admin/' );
-		await expect( page.locator( '.agg-notice' ) ).toContainText( 'waiting for your approval' );
+		await expect( page.locator( '#wp-admin-bar-agent-governance' ) ).toContainText( '1 agent request waiting' );
+		await expect( page.locator( '#wpbody-content .notice' ).filter( { hasText: 'agent request' } ) ).toHaveCount( 0 );
 		await page.setViewportSize( { width: 1280, height: 900 } );
 		await page.goto( SCREEN );
 		const menu = page.locator( '#adminmenu a[href="tools.php?page=agent-governance"]' );
@@ -153,22 +165,22 @@ test.describe( 'Agent Governance', () => {
 		const height = ( await menu.boundingBox() ).height;
 		const single = ( await page.locator( '#menu-tools .wp-submenu a[href="tools.php"]' ).boundingBox() ).height;
 		expect( height ).toBeLessThanOrEqual( single + 2 );
-		await expect( page.locator( '.agg-status-filter' ) ).toContainText( 'Waiting | Executed | Failed', { useInnerText: true } );
+		await expect( page.locator( '.agent-governance-status-filter' ) ).toContainText( 'Waiting | Executed | Failed', { useInnerText: true } );
 		const row = page.locator( `tr[data-request="${ requestId }"]` );
 		await expect( row ).toContainText( 'Moves "Spring sale" to the trash.' );
 		await expect( row ).toContainText( 'approval-bot (admin)' );
 		await row.getByRole( 'link', { name: `#${ requestId }` } ).click();
-		await expect( page.locator( '.agg-diff' ) ).toContainText( 'publish' );
-		await expect( page.locator( '.agg-diff' ) ).toContainText( 'trash' );
-		await expect( page.locator( '.agg-json' ).first() ).toContainText( `"id": ${ id }` );
+		await expect( page.locator( '.agent-governance-diff' ) ).toContainText( 'publish' );
+		await expect( page.locator( '.agent-governance-diff' ) ).toContainText( 'trash' );
+		await expect( page.locator( '.agent-governance-json' ).first() ).toContainText( `"id": ${ id }` );
 
 		await page.getByRole( 'button', { name: 'Approve and run' } ).click();
 		await page.locator( '.axle-confirm' ).getByRole( 'button', { name: 'Approve and run' } ).click();
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'Approved. The call ran.' );
-		await expect( page.locator( '.agg-request-title .agg-badge' ) ).toHaveText( 'Executed' );
-		await expect( page.locator( '.agg-facts' ) ).toContainText( 'Application password' );
-		await expect( page.locator( '.agg-facts' ) ).not.toContainText( 'app-password' );
-		await expect( page.locator( '.agg-json' ).first() ).toHaveAttribute( 'dir', 'ltr' );
+		await expect( page.locator( '.agent-governance-request-title .agent-governance-badge' ) ).toHaveText( 'Executed' );
+		await expect( page.locator( '.agent-governance-facts' ) ).toContainText( 'Application password' );
+		await expect( page.locator( '.agent-governance-facts' ) ).not.toContainText( 'app-password' );
+		await expect( page.locator( '.agent-governance-json' ).first() ).toHaveAttribute( 'dir', 'ltr' );
 
 		// It ran as admin, the request has the result, and the log has both steps.
 		expect( post( id, 'post_status' ) ).toBe( 'trash' );
@@ -176,13 +188,11 @@ test.describe( 'Agent Governance', () => {
 		expect( one( `SELECT decided_by FROM wp_agent_governance_requests WHERE id = ${ requestId }` ) ).toBe( '1' );
 		expect( sql( `SELECT decision FROM wp_agent_governance_log WHERE request_id = ${ requestId } ORDER BY id` ).map( ( r ) => r[ 0 ] ) ).toEqual( [ 'held', 'executed' ] );
 
-		const done = await bot.poll( requestId );
-		expect( done.body.status ).toBe( 'executed' );
-		expect( done.body.result ).toEqual( { trashed: true } );
+		expect( request( requestId ).result ).toEqual( { trashed: true } );
 		await bot.context.dispose();
 	} );
 
-	test( 'an agent cannot approve its own request, and a rejection reaches it with the reason', async ( { page } ) => {
+	test( 'an agent has no way to approve its own request, and a rejection keeps the reason', async ( { page } ) => {
 		const bot = await agent( 'eager-bot' );
 		const id = newPost( 'Keep me' );
 
@@ -190,24 +200,31 @@ test.describe( 'Agent Governance', () => {
 		expect( held.status ).toBe( 202 );
 		const requestId = held.body.data.request_id;
 
-		const self = await bot.ability( 'agent-governance/decide-request', { id: requestId, decision: 'approve' } );
-		expect( self.status ).toBe( 403 );
-		expect( self.body.code ).toBe( 'agent_governance_agent_cannot_decide' );
+		// The plugin registers no abilities and no REST routes an agent could call.
+		const abilities = await bot.call( 'GET', '/wp-abilities/v1/abilities?per_page=100' );
+		expect( abilities.status ).toBe( 200 );
+		expect( abilities.body.map( ( a ) => a.name ).filter( ( name ) => name.startsWith( 'agent-governance/' ) ) ).toEqual( [] );
+		expect( ( await bot.call( 'POST', '/wp-abilities/v1/abilities/agent-governance/decide-request/run', { input: { id: requestId, decision: 'approve' } } ) ).status ).toBe( 404 );
+		expect( ( await bot.call( 'GET', '/' ) ).body.namespaces ).not.toContain( 'agent-governance/v1' );
+
+		// wp-admin's own forms and actions do not take an application password.
+		const ajax = await bot.context.post( '/wp-admin/admin-ajax.php', { form: { action: 'agent_governance_editor_decide', request_id: String( requestId ), decision: 'approve' } } );
+		expect( ajax.status() ).toBe( 400 );
+		const form = await bot.context.post( '/wp-admin/admin-post.php', { form: { action: 'agent_governance_decide', agent_governance_request: String( requestId ), agent_governance_decision: 'approve' }, maxRedirects: 0 } );
+		expect( form.status() ).not.toBe( 200 );
 		expect( one( `SELECT status FROM wp_agent_governance_requests WHERE id = ${ requestId }` ) ).toBe( 'pending' );
 		expect( post( id, 'post_status' ) ).toBe( 'publish' );
 
-		await page.goto( `${ SCREEN }&tab=requests&request=${ requestId }` );
-		await expect( page.locator( '.agg-summary' ) ).toHaveText( 'Moves the Post "Keep me" to the trash.' );
-		await page.locator( '#agg-reason' ).fill( 'This page is still linked from the menu.' );
+		await page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ requestId }` );
+		await expect( page.locator( '.agent-governance-summary' ) ).toHaveText( 'Moves the Post "Keep me" to the trash.' );
+		await page.locator( '#agent-governance-reason' ).fill( 'This page is still linked from the menu.' );
 		await page.getByRole( 'button', { name: 'Reject' } ).click();
 		await page.locator( '.axle-confirm' ).getByRole( 'button', { name: 'Reject' } ).click();
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'Rejected.' );
 
 		expect( one( `SELECT status FROM wp_agent_governance_requests WHERE id = ${ requestId }` ) ).toBe( 'rejected' );
 		expect( post( id, 'post_status' ) ).toBe( 'publish' );
-		const polled = await bot.poll( requestId );
-		expect( polled.body.status ).toBe( 'rejected' );
-		expect( polled.body.reason ).toBe( 'This page is still linked from the menu.' );
+		expect( request( requestId ) ).toMatchObject( { status: 'rejected', reason: 'This page is still linked from the menu.' } );
 		await bot.context.dispose();
 	} );
 
@@ -217,31 +234,31 @@ test.describe( 'Agent Governance', () => {
 		const id = newPost( 'Rename me' );
 
 		await page.goto( `${ SCREEN }&tab=policies` );
-		const row = page.locator( '.agg-rule' ).last();
+		const row = page.locator( '.agent-governance-rule' ).last();
 		await row.locator( 'select[name$="[scope]"]' ).selectOption( 'agent' );
 		await row.locator( 'input[name$="[subject]"]' ).fill( bot.uuid );
-		await row.locator( 'input[name$="[pattern]"]' ).fill( 'agg-fixture/rename-*' );
+		await row.locator( 'input[name$="[pattern]"]' ).fill( 'agent-governance-fixture/rename-*' );
 		await row.locator( 'select[name$="[action]"]' ).selectOption( 'deny' );
 		await page.getByRole( 'button', { name: 'Save policies' } ).click();
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'Policies saved.' );
 
 		const rules = option( 'agent_governance_rules' );
 		expect( rules ).toHaveLength( 1 );
-		expect( rules[ 0 ] ).toMatchObject( { scope: 'agent', subject: bot.uuid, pattern: 'agg-fixture/rename-*', action: 'deny' } );
+		expect( rules[ 0 ] ).toMatchObject( { scope: 'agent', subject: bot.uuid, pattern: 'agent-governance-fixture/rename-*', action: 'deny' } );
 
-		const denied = await bot.ability( 'agg-fixture/rename-post', { id, title: 'Renamed' } );
+		const denied = await bot.ability( 'agent-governance-fixture/rename-post', { id, title: 'Renamed' } );
 		expect( denied.status ).toBe( 403 );
 		expect( denied.body.code ).toBe( 'agent_governance_denied' );
 		expect( post( id, 'post_title' ) ).toBe( 'Rename me' );
 		expect( one( `SELECT decision FROM wp_agent_governance_log WHERE identity = '${ bot.identity }' ORDER BY id DESC LIMIT 1` ) ).toBe( 'denied' );
 
-		const allowed = await other.ability( 'agg-fixture/rename-post', { id, title: 'Renamed by the other bot' } );
+		const allowed = await other.ability( 'agent-governance-fixture/rename-post', { id, title: 'Renamed by the other bot' } );
 		expect( allowed.status ).toBe( 200 );
 		expect( post( id, 'post_title' ) ).toBe( 'Renamed by the other bot' );
 
 		// Removing the rule from WP-CLI lets the first agent through again.
 		wp( 'agent-governance', 'delete-rule', rules[ 0 ].id );
-		expect( ( await bot.ability( 'agg-fixture/rename-post', { id, title: 'Back' } ) ).status ).toBe( 200 );
+		expect( ( await bot.ability( 'agent-governance-fixture/rename-post', { id, title: 'Back' } ) ).status ).toBe( 200 );
 		await bot.context.dispose();
 		await other.context.dispose();
 	} );
@@ -253,7 +270,7 @@ test.describe( 'Agent Governance', () => {
 		await page.goto( SCREEN );
 		await page.getByRole( 'button', { name: 'Pause agent writes' } ).click();
 		await page.locator( '.axle-confirm' ).getByRole( 'button', { name: 'Pause agent writes' } ).click();
-		await expect( page.locator( '.agg-paused' ) ).toContainText( 'Agent writes are paused.' );
+		await expect( page.locator( '.agent-governance-paused' ) ).toContainText( 'Agent writes are paused.' );
 		expect( option( 'agent_governance_settings' ).paused ).toBe( true );
 
 		const write = await bot.call( 'POST', `/wp/v2/posts/${ id }`, { title: 'Changed while paused' } );
@@ -261,10 +278,10 @@ test.describe( 'Agent Governance', () => {
 		expect( write.body.code ).toBe( 'agent_governance_paused' );
 		expect( post( id, 'post_title' ) ).toBe( 'Paused post' );
 		expect( ( await bot.call( 'GET', `/wp/v2/posts/${ id }` ) ).status ).toBe( 200 );
-		expect( ( await bot.ability( 'agg-fixture/read-post', { id }, 'GET' ) ).status ).toBe( 200 );
+		expect( ( await bot.ability( 'agent-governance-fixture/read-post', { id }, 'GET' ) ).status ).toBe( 200 );
 
 		await page.getByRole( 'button', { name: 'Resume agent writes' } ).click();
-		await expect( page.locator( '.agg-paused' ) ).toHaveCount( 0 );
+		await expect( page.locator( '.agent-governance-paused' ) ).toHaveCount( 0 );
 		expect( option( 'agent_governance_settings' ).paused ).toBe( false );
 		expect( ( await bot.call( 'POST', `/wp/v2/posts/${ id }`, { title: 'Changed after' } ) ).status ).toBe( 200 );
 		expect( post( id, 'post_title' ) ).toBe( 'Changed after' );
@@ -287,8 +304,6 @@ test.describe( 'Agent Governance', () => {
 		expect( retry ).toBeLessThanOrEqual( 60 );
 		expect( responses[ 3 ].body.data.retry_after ).toBe( retry );
 		expect( one( `SELECT reason FROM wp_agent_governance_log WHERE identity = '${ bot.identity }' ORDER BY id DESC LIMIT 1` ) ).toBe( 'rate_limit' );
-		// Its own abilities still answer, so it can follow a held request.
-		expect( ( await bot.poll( 999 ) ).status ).toBe( 404 );
 		await bot.context.dispose();
 	} );
 
@@ -304,10 +319,10 @@ test.describe( 'Agent Governance', () => {
 
 		await page.goto( `${ SCREEN }&tab=sessions` );
 		await page.locator( 'tr', { hasText: 'rollback-bot (admin)' } ).getByRole( 'link', { name: 'Review' } ).click();
-		const plan = page.locator( '.agg-plan' );
+		const plan = page.locator( '.agent-governance-plan' );
 		await expect( plan ).toContainText( 'Restores the revision saved before the agent changed it' );
 		await expect( plan ).toContainText( 'Created by the agent. Moves to the trash.' );
-		await expect( plan.locator( '.agg-other' ) ).toContainText( '/wp/v2/settings' );
+		await expect( plan.locator( '.agent-governance-other' ) ).toContainText( '/wp/v2/settings' );
 
 		await page.getByRole( 'button', { name: 'Roll back session' } ).click();
 		await page.locator( '.axle-confirm' ).getByRole( 'button', { name: 'Roll back session' } ).click();
@@ -328,11 +343,11 @@ test.describe( 'Agent Governance', () => {
 		await bot.call( 'GET', '/wp/v2/types' );
 
 		await page.goto( `${ SCREEN }&tab=activity` );
-		await page.locator( '#agg-identity' ).selectOption( bot.identity );
-		await page.locator( '#agg-decision' ).selectOption( 'denied' );
+		await page.locator( '#agent-governance-identity' ).selectOption( bot.identity );
+		await page.locator( '#agent-governance-decision' ).selectOption( 'denied' );
 		await page.getByRole( 'button', { name: 'Filter' } ).click();
 
-		const rows = page.locator( '.agg-activity tbody tr' );
+		const rows = page.locator( '.agent-governance-activity tbody tr' );
 		await expect( rows ).toHaveCount( 1 );
 		await expect( rows.first() ).toContainText( '/wp/v2/comments' );
 		await expect( rows.first() ).toContainText( 'Denied' );
@@ -346,40 +361,40 @@ test.describe( 'Agent Governance', () => {
 
 	test( 'an ability with no preview of its own is described, and the approve advice goes once it is decided', async ( { page } ) => {
 		const bot = await agent( 'note-bot' );
-		const id = newPost( 'With a note', [ '--meta_input={"agg_note":"keep"}' ] );
+		const id = newPost( 'With a note', [ '--meta_input={"agent_governance_note":"keep"}' ] );
 
-		const held = await bot.ability( 'agg-fixture/forget-note', { id } );
+		const held = await bot.ability( 'agent-governance-fixture/forget-note', { id } );
 		expect( held.status ).toBe( 202 );
 		const requestId = held.body.data.request_id;
 		expect( JSON.parse( wp( 'agent-governance', 'show', String( requestId ), '--format=json' ) ).dry_run.summary ).toBe( 'Runs "Forget a note": Removes the note saved on a post.' );
 
 		await page.goto( SCREEN );
 		await expect( page.locator( `tr[data-request="${ requestId }"]` ) ).toContainText( 'Runs "Forget a note": Removes the note saved on a post.' );
-		await page.goto( `${ SCREEN }&tab=requests&request=${ requestId }` );
-		await expect( page.locator( '.agg-preview h3' ) ).toHaveText( 'What it would change' );
-		await expect( page.locator( '.agg-check-input' ) ).toHaveText( 'Check the input below before you approve it.' );
+		await page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ requestId }` );
+		await expect( page.locator( '.agent-governance-preview h3' ) ).toHaveText( 'What it would change' );
+		await expect( page.locator( '.agent-governance-check-input' ) ).toHaveText( 'Check the input below before you approve it.' );
 
 		wp( 'agent-governance', 'reject', String( requestId ), '--reason=Keep the note' );
 		await page.reload();
-		await expect( page.locator( '.agg-request-title .agg-badge' ) ).toHaveText( 'Rejected' );
-		await expect( page.locator( '.agg-preview h3' ) ).toHaveText( 'What it was asked to change' );
-		await expect( page.locator( '.agg-preview' ) ).not.toContainText( 'before you approve' );
-		expect( wp( 'post', 'meta', 'get', String( id ), 'agg_note' ) ).toBe( 'keep' );
+		await expect( page.locator( '.agent-governance-request-title .agent-governance-badge' ) ).toHaveText( 'Rejected' );
+		await expect( page.locator( '.agent-governance-preview h3' ) ).toHaveText( 'What it was asked to change' );
+		await expect( page.locator( '.agent-governance-preview' ) ).not.toContainText( 'before you approve' );
+		expect( wp( 'post', 'meta', 'get', String( id ), 'agent_governance_note' ) ).toBe( 'keep' );
 		await bot.context.dispose();
 	} );
 
 	test( 'with the approver capability gone from every role, admins still approve and can give it back', async ( { page } ) => {
 		const bot = await agent( 'orphan-bot' );
 		const id = newPost( 'Orphaned approval' );
-		const held = ( await bot.ability( 'agg-fixture/trash-post', { id } ) ).body.data.request_id;
+		const held = ( await bot.ability( 'agent-governance-fixture/trash-post', { id } ) ).body.data.request_id;
 
 		// What a role clean-up such as Role Right-Sizer's "apply all" used to do.
 		wp( 'cap', 'remove', 'administrator', 'agent_governance_approve' );
 		expect( wpEval( 'echo get_role( "administrator" )->has_cap( "agent_governance_approve" ) ? "yes" : "no";' ) ).toBe( 'no' );
 
-		await page.goto( `${ SCREEN }&tab=requests&request=${ held }` );
-		await expect( page.locator( '.agg-request-title' ) ).toContainText( `Request #${ held }` );
-		await expect( page.locator( '.agg-no-approver' ) ).toContainText( 'No role has the agent_governance_approve capability' );
+		await page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ held }` );
+		await expect( page.locator( '.agent-governance-request-title' ) ).toContainText( `Request #${ held }` );
+		await expect( page.locator( '.agent-governance-no-approver' ) ).toContainText( 'No role has the agent_governance_approve capability' );
 		expect( JSON.parse( wpEval( 'echo wp_json_encode( ( new AryanX\\Axle\\AgentGovernance\\Health\\SiteHealth( new AryanX\\Axle\\AgentGovernance\\Settings(), new AryanX\\Axle\\AgentGovernance\\Requests() ) )->run() );' ) ).status ).toBe( 'critical' );
 
 		await page.getByRole( 'button', { name: 'Approve and run' } ).click();
@@ -388,7 +403,7 @@ test.describe( 'Agent Governance', () => {
 		expect( post( id, 'post_status' ) ).toBe( 'trash' );
 
 		await page.getByRole( 'button', { name: 'Give it back to Administrator' } ).click();
-		await expect( page.locator( '.agg-no-approver' ) ).toHaveCount( 0 );
+		await expect( page.locator( '.agent-governance-no-approver' ) ).toHaveCount( 0 );
 		expect( wpEval( 'echo get_role( "administrator" )->has_cap( "agent_governance_approve" ) ? "yes" : "no";' ) ).toBe( 'yes' );
 		await bot.context.dispose();
 	} );
@@ -417,14 +432,14 @@ test.describe( 'Agent Governance', () => {
 		await page.setViewportSize( { width: 375, height: 800 } );
 
 		await page.goto( `${ SCREEN }&tab=policies` );
-		const rules = await page.locator( '.agg-rules' ).boundingBox();
+		const rules = await page.locator( '.agent-governance-rules' ).boundingBox();
 		expect( rules.x + rules.width ).toBeLessThanOrEqual( 375 );
-		expect( ( await page.locator( '.agg-rule input[name$="[pattern]"]' ).first().boundingBox() ).width ).toBeGreaterThan( 200 );
+		expect( ( await page.locator( '.agent-governance-rule input[name$="[pattern]"]' ).first().boundingBox() ).width ).toBeGreaterThan( 200 );
 
 		for ( const tab of [ 'activity', 'sessions', 'requests' ] ) {
 			await page.goto( `${ SCREEN }&tab=${ tab }` );
 			// The approval queue is empty here, so it shows an empty state instead of a table.
-			const table = await page.locator( '.agg-table, .agg-empty' ).first().boundingBox();
+			const table = await page.locator( '.agent-governance-table, .agent-governance-empty' ).first().boundingBox();
 			expect( table.x + table.width, tab ).toBeLessThanOrEqual( 375 );
 		}
 		await bot.context.dispose();
@@ -435,13 +450,13 @@ test.describe( 'Agent Governance', () => {
 		await page.evaluate( () => {
 			window.wp.hooks.addFilter( 'agentGovernance.confirmMessage', 'e2e', ( message, action ) => `${ action }: are you sure?` );
 			window.wp.hooks.addAction( 'agentGovernance.ruleAdded', 'e2e', ( row ) => {
-				window.aggRuleAdded = row.getAttribute( 'data-index' );
+				window.agentGovernanceRuleAdded = row.getAttribute( 'data-index' );
 			} );
 		} );
 
 		await page.getByRole( 'button', { name: 'Add rule' } ).click();
-		expect( await page.evaluate( () => window.aggRuleAdded ) ).toBe( '1' );
-		await expect( page.locator( '.agg-rule' ) ).toHaveCount( 2 );
+		expect( await page.evaluate( () => window.agentGovernanceRuleAdded ) ).toBe( '1' );
+		await expect( page.locator( '.agent-governance-rule' ) ).toHaveCount( 2 );
 
 		await page.getByRole( 'button', { name: 'Pause agent writes' } ).click();
 		await expect( page.locator( '.axle-confirm' ) ).toContainText( 'pause: are you sure?' );
@@ -455,44 +470,40 @@ test.describe( 'Agent Governance', () => {
 		const bot = await agent( 'sim-bot' );
 		const id = newPost( 'Replay me' );
 		for ( let i = 0; i < 3; i++ ) {
-			expect( ( await bot.ability( 'agg-fixture/rename-post', { id, title: `Replay ${ i }` } ) ).status ).toBe( 200 );
+			expect( ( await bot.ability( 'agent-governance-fixture/rename-post', { id, title: `Replay ${ i }` } ) ).status ).toBe( 200 );
 		}
 
 		await page.goto( `${ SCREEN }&tab=policies` );
-		const row = page.locator( '.agg-rule' ).last();
+		const row = page.locator( '.agent-governance-rule' ).last();
 		await row.locator( 'select[name$="[scope]"]' ).selectOption( 'default' );
-		await row.locator( 'input[name$="[pattern]"]' ).fill( 'agg-fixture/rename-*' );
+		await row.locator( 'input[name$="[pattern]"]' ).fill( 'agent-governance-fixture/rename-*' );
 		await row.locator( 'select[name$="[action]"]' ).selectOption( 'require_approval' );
 		await page.getByRole( 'button', { name: 'Try this policy' } ).click();
 
-		const result = page.locator( '#agg-try-result' );
+		const result = page.locator( '#agent-governance-try-result' );
 		await expect( result ).toContainText( 'Nothing was saved.' );
 		await expect( result ).toContainText( 'calls that ran would have waited for approval.' );
-		await expect( result.locator( '.agg-try-table' ) ).toContainText( 'sim-bot' );
-		await expect( result.locator( '.agg-try-examples' ).first() ).toContainText( 'agg-fixture/rename-post' );
+		await expect( result.locator( '.agent-governance-try-table' ) ).toContainText( 'sim-bot' );
+		await expect( result.locator( '.agent-governance-try-examples' ).first() ).toContainText( 'agent-governance-fixture/rename-post' );
 		// The form keeps the draft, so Save policies would save exactly what was tried.
-		await expect( page.locator( '.agg-rule' ).first().locator( 'input[name$="[pattern]"]' ) ).toHaveValue( 'agg-fixture/rename-*' );
+		await expect( page.locator( '.agent-governance-rule' ).first().locator( 'input[name$="[pattern]"]' ) ).toHaveValue( 'agent-governance-fixture/rename-*' );
 		expect( option( 'agent_governance_rules' ) ).toBeNull();
 
 		await bot.context.dispose();
 	} );
 
-	test( 'WP-CLI and the ability replay a policy against the log', async () => {
+	test( 'WP-CLI replays a policy against the log', async () => {
 		const bot = await agent( 'sim-cli-bot' );
 		const id = newPost( 'Replay CLI' );
-		wp( 'agent-governance', 'add-rule', 'agg-fixture/rename-*', 'deny', '--scope=agent', `--subject=${ bot.uuid }` );
+		wp( 'agent-governance', 'add-rule', 'agent-governance-fixture/rename-*', 'deny', '--scope=agent', `--subject=${ bot.uuid }` );
 		const ruleId = JSON.parse( wp( 'agent-governance', 'rules', '--format=json' ) )[ 0 ].id;
-		expect( ( await bot.ability( 'agg-fixture/rename-post', { id, title: 'Nope' } ) ).status ).toBe( 403 );
+		expect( ( await bot.ability( 'agent-governance-fixture/rename-post', { id, title: 'Nope' } ) ).status ).toBe( 403 );
 
 		const cli = JSON.parse( wp( 'agent-governance', 'simulate', `--without-rule=${ ruleId }`, '--days=7', '--format=json' ) );
 		const agentRow = cli.agents.find( ( a ) => a.identity === bot.identity );
 		expect( agentRow.changes[ 0 ] ).toMatchObject( { from: 'deny', to: 'allow', count: 1 } );
-		expect( agentRow.changes[ 0 ].examples[ 0 ].call ).toContain( 'agg-fixture/rename-post' );
+		expect( agentRow.changes[ 0 ].examples[ 0 ].call ).toContain( 'agent-governance-fixture/rename-post' );
 		expect( option( 'agent_governance_rules' ) ).toHaveLength( 1 );
-
-		const viaAbility = await bot.ability( 'agent-governance/simulate-policy', { days: 7, without_rule: ruleId }, 'GET' );
-		expect( viaAbility.status ).toBe( 200 );
-		expect( viaAbility.body.changes.some( ( c ) => 'deny' === c.from && 'allow' === c.to ) ).toBe( true );
 		await bot.context.dispose();
 	} );
 
@@ -500,24 +511,24 @@ test.describe( 'Agent Governance', () => {
 		const bot = await agent( 'suggest-bot' );
 		for ( let i = 0; i < 5; i++ ) {
 			const id = newPost( `Suggest ${ i }` );
-			const held = await bot.ability( 'agg-fixture/trash-post', { id } );
+			const held = await bot.ability( 'agent-governance-fixture/trash-post', { id } );
 			wp( 'agent-governance', 'approve', String( held.body.data.request_id ), '--user=admin' );
 		}
 		const id = newPost( 'Suggest last' );
-		await bot.ability( 'agg-fixture/trash-post', { id } );
+		await bot.ability( 'agent-governance-fixture/trash-post', { id } );
 
 		await page.goto( SCREEN );
-		const card = page.locator( '.agg-suggestion', { hasText: 'suggest-bot' } );
+		const card = page.locator( '.agent-governance-suggestion', { hasText: 'suggest-bot' } );
 		await expect( card ).toContainText( 'You approved' );
-		await expect( card ).toContainText( 'agg-fixture/trash-post' );
+		await expect( card ).toContainText( 'agent-governance-fixture/trash-post' );
 		await expect( card ).toContainText( 'held calls run at once' );
 		expect( option( 'agent_governance_rules' ) ).toBeNull();
 
 		await card.getByRole( 'button', { name: 'Always allow it' } ).click();
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'Rule added.' );
-		expect( option( 'agent_governance_rules' )[ 0 ] ).toMatchObject( { scope: 'agent', subject: bot.uuid, pattern: 'agg-fixture/trash-post', action: 'allow' } );
+		expect( option( 'agent_governance_rules' )[ 0 ] ).toMatchObject( { scope: 'agent', subject: bot.uuid, pattern: 'agent-governance-fixture/trash-post', action: 'allow' } );
 		const next = newPost( 'Runs now' );
-		expect( ( await bot.ability( 'agg-fixture/trash-post', { id: next } ) ).status ).toBe( 200 );
+		expect( ( await bot.ability( 'agent-governance-fixture/trash-post', { id: next } ) ).status ).toBe( 200 );
 
 		await page.locator( '.notice-success' ).getByRole( 'link', { name: 'Undo' } ).click();
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'Rule removed.' );
@@ -536,10 +547,10 @@ test.describe( 'Agent Governance', () => {
 			const requestId = held.body.data.request_id;
 
 			const { context, page } = await logInAs( browser, 'checker', 'checker-pass-123' );
-			await page.goto( `${ SCREEN }&tab=requests&request=${ requestId }` );
-			await expect( page.locator( '.agg-no-access' ) ).toContainText( 'not allowed to open' );
-			await expect( page.locator( '.agg-preview' ) ).toHaveCount( 0 );
-			await expect( page.locator( '.agg-decide' ) ).toHaveCount( 0 );
+			await page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ requestId }` );
+			await expect( page.locator( '.agent-governance-no-access' ) ).toContainText( 'not allowed to open' );
+			await expect( page.locator( '.agent-governance-preview' ) ).toHaveCount( 0 );
+			await expect( page.locator( '.agent-governance-decide' ) ).toHaveCount( 0 );
 			await expect( page.locator( 'body' ) ).not.toContainText( 'Admin only post' );
 			await context.close();
 
@@ -554,7 +565,7 @@ test.describe( 'Agent Governance', () => {
 	test( 'a session downloads as signed evidence that fails once edited', async ( { page } ) => {
 		const bot = await agent( 'evidence-bot' );
 		const id = newPost( 'Evidence post' );
-		const held = await bot.ability( 'agg-fixture/trash-post', { id } );
+		const held = await bot.ability( 'agent-governance-fixture/trash-post', { id } );
 		wp( 'agent-governance', 'approve', String( held.body.data.request_id ), '--user=admin' );
 		const session = one( `SELECT session FROM wp_agent_governance_log WHERE identity = '${ bot.identity }' ORDER BY id DESC LIMIT 1` );
 
@@ -566,7 +577,7 @@ test.describe( 'Agent Governance', () => {
 		file.payload.calls[ 0 ].decision = 'allowed-but-edited';
 		expect( check( file ) ).toBe( 'bad' );
 
-		await page.goto( `${ SCREEN }&tab=sessions&session=${ encodeURIComponent( session ) }` );
+		await page.goto( `${ SCREEN }&tab=sessions&agent_governance_session=${ encodeURIComponent( session ) }` );
 		const [ download ] = await Promise.all( [ page.waitForEvent( 'download' ), page.getByRole( 'button', { name: 'Download signed evidence' } ).click() ] );
 		expect( download.suggestedFilename() ).toMatch( /^agent-session-evidence-.*\.json$/ );
 		await bot.context.dispose();
@@ -574,7 +585,7 @@ test.describe( 'Agent Governance', () => {
 
 	test( 'the admin bar and tab title count waiting requests, and the plugin row links to the screen', async ( { page } ) => {
 		const bot = await agent( 'bar-bot' );
-		await bot.ability( 'agg-fixture/trash-post', { id: newPost( 'Bar post' ) } );
+		await bot.ability( 'agent-governance-fixture/trash-post', { id: newPost( 'Bar post' ) } );
 
 		await page.goto( '/wp-admin/index.php' );
 		await expect( page.locator( '#wp-admin-bar-agent-governance' ) ).toContainText( 'waiting' );
@@ -592,9 +603,9 @@ test.describe( 'Agent Governance', () => {
 		const a = newPost( 'CLI one' );
 		const b = newPost( 'CLI two' );
 		const c = newPost( 'CLI three' );
-		const first = ( await bot.ability( 'agg-fixture/trash-post', { id: a } ) ).body.data.request_id;
-		const second = ( await bot.ability( 'agg-fixture/trash-post', { id: b } ) ).body.data.request_id;
-		const third = ( await bot.ability( 'agg-fixture/trash-post', { id: c } ) ).body.data.request_id;
+		const first = ( await bot.ability( 'agent-governance-fixture/trash-post', { id: a } ) ).body.data.request_id;
+		const second = ( await bot.ability( 'agent-governance-fixture/trash-post', { id: b } ) ).body.data.request_id;
+		const third = ( await bot.ability( 'agent-governance-fixture/trash-post', { id: c } ) ).body.data.request_id;
 
 		const pending = JSON.parse( wp( 'agent-governance', 'pending', '--format=json' ) ).map( ( r ) => r.id );
 		expect( pending ).toEqual( expect.arrayContaining( [ first, second, third ] ) );
@@ -611,7 +622,6 @@ test.describe( 'Agent Governance', () => {
 		wp( 'db', 'query', `UPDATE wp_agent_governance_requests SET created = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 2 DAY) WHERE id = ${ third }` );
 		wp( 'agent-governance', 'cleanup' );
 		expect( one( `SELECT status FROM wp_agent_governance_requests WHERE id = ${ third }` ) ).toBe( 'expired' );
-		expect( ( await bot.poll( third ) ).body.status ).toBe( 'expired' );
 		expect( post( c, 'post_status' ) ).toBe( 'publish' );
 		await bot.context.dispose();
 	} );
@@ -632,8 +642,8 @@ test.describe( 'Agent Governance', () => {
 
 	test.describe( 'telling approvers', () => {
 		const HOOK = 'https://hooks.example.test/approvals';
-		const mails = () => option( 'agg_fixture_mail' ) || [];
-		const hooks = () => ( option( 'agg_fixture_hooks' ) || [] ).map( ( hook ) => ( { url: hook.url, body: JSON.parse( hook.body ) } ) );
+		const mails = () => option( 'agent_governance_fixture_mail' ) || [];
+		const hooks = () => ( option( 'agent_governance_fixture_hooks' ) || [] ).map( ( hook ) => ( { url: hook.url, body: JSON.parse( hook.body ) } ) );
 
 		test.afterEach( () => {
 			succeeds( 'user', 'meta', 'delete', 'admin', 'agent_governance_notify' );
@@ -644,7 +654,7 @@ test.describe( 'Agent Governance', () => {
 			wp( 'agent-governance', 'settings', `--webhook-url=${ HOOK }`, '--user=admin' );
 			const id = newPost( 'Webhook post' );
 
-			const held = await bot.ability( 'agg-fixture/trash-post', { id } );
+			const held = await bot.ability( 'agent-governance-fixture/trash-post', { id } );
 			expect( held.status ).toBe( 202 );
 			const requestId = held.body.data.request_id;
 
@@ -663,7 +673,7 @@ test.describe( 'Agent Governance', () => {
 			const bot = await agent( 'slack-bot' );
 			wp( 'agent-governance', 'settings', `--webhook-url=${ HOOK }`, '--webhook-format=slack', '--user=admin' );
 
-			await bot.ability( 'agg-fixture/trash-post', { id: newPost( 'Slack post' ) } );
+			await bot.ability( 'agent-governance-fixture/trash-post', { id: newPost( 'Slack post' ) } );
 
 			const [ sent ] = hooks();
 			expect( sent.body.text ).toContain( 'needs approval' );
@@ -675,39 +685,39 @@ test.describe( 'Agent Governance', () => {
 			const bot = await agent( 'failing-bot' );
 			wp( 'agent-governance', 'settings', `--webhook-url=${ HOOK }/fail`, '--user=admin' );
 
-			await bot.ability( 'agg-fixture/trash-post', { id: newPost( 'Failing hook post' ) } );
+			await bot.ability( 'agent-governance-fixture/trash-post', { id: newPost( 'Failing hook post' ) } );
 
 			expect( mails() ).toHaveLength( 1 );
 			expect( option( 'agent_governance_webhook_status' ) ).toMatchObject( { ok: false } );
 			await page.goto( `${ SCREEN }&tab=policies` );
-			await expect( page.locator( '#agg-webhook' ).locator( 'xpath=ancestor::td' ) ).toContainText( 'Failed' );
-			await expect( page.locator( '#agg-webhook' ).locator( 'xpath=ancestor::td' ) ).toContainText( 'HTTP 500' );
+			await expect( page.locator( '#agent-governance-webhook' ).locator( 'xpath=ancestor::td' ) ).toContainText( 'Failed' );
+			await expect( page.locator( '#agent-governance-webhook' ).locator( 'xpath=ancestor::td' ) ).toContainText( 'HTTP 500' );
 			await bot.context.dispose();
 		} );
 
 		test( 'the Policies screen saves the webhook, groups, reminders, and sends a test', async ( { page } ) => {
 			await page.goto( `${ SCREEN }&tab=policies` );
-			await page.locator( '#agg-webhook' ).fill( HOOK );
-			await page.locator( 'select[name="webhook_format"]' ).selectOption( 'slack' );
-			await page.locator( '#agg-batch' ).fill( '10' );
-			await page.locator( '#agg-reminder' ).fill( '6' );
+			await page.locator( '#agent-governance-webhook' ).fill( HOOK );
+			await page.locator( 'select[name="agent_governance_webhook_format"]' ).selectOption( 'slack' );
+			await page.locator( '#agent-governance-batch' ).fill( '10' );
+			await page.locator( '#agent-governance-reminder' ).fill( '6' );
 			await page.getByRole( 'button', { name: 'Save and send a test' } ).click();
 
-			await expect( page.locator( '.agg-message' ) ).toContainText( 'The test message was delivered.' );
+			await expect( page.locator( '.agent-governance-message' ) ).toContainText( 'The test message was delivered.' );
 			expect( option( 'agent_governance_settings' ) ).toMatchObject( { webhook_url: HOOK, webhook_format: 'slack', webhook_by: 1, batch_minutes: 10, reminder_hours: 6 } );
 			expect( hooks()[ 0 ].body.text ).toContain( 'needs approval' );
 			expect( JSON.stringify( hooks()[ 0 ].body ) ).toContain( 'Nothing is waiting' );
-			await expect( page.locator( '#agg-webhook' ).locator( 'xpath=ancestor::td' ) ).toContainText( 'Delivered' );
+			await expect( page.locator( '#agent-governance-webhook' ).locator( 'xpath=ancestor::td' ) ).toContainText( 'Delivered' );
 
 			// Enter saves; it does not send a test.
 			const before = hooks().length;
-			await page.locator( '#agg-batch' ).fill( '5' );
-			await page.locator( '#agg-batch' ).press( 'Enter' );
-			await expect( page.locator( '.agg-message' ) ).toContainText( 'Policies saved.' );
+			await page.locator( '#agent-governance-batch' ).fill( '5' );
+			await page.locator( '#agent-governance-batch' ).press( 'Enter' );
+			await expect( page.locator( '.agent-governance-message' ) ).toContainText( 'Policies saved.' );
 			expect( hooks() ).toHaveLength( before );
 
 			// An empty address turns it off.
-			await page.locator( '#agg-webhook' ).fill( '' );
+			await page.locator( '#agent-governance-webhook' ).fill( '' );
 			await page.getByRole( 'button', { name: 'Save policies' } ).click();
 			expect( option( 'agent_governance_settings' ).webhook_url ).toBe( '' );
 		} );
@@ -719,7 +729,7 @@ test.describe( 'Agent Governance', () => {
 
 			const requestIds = [];
 			for ( const id of ids ) {
-				requestIds.push( ( await bot.ability( 'agg-fixture/trash-post', { id } ) ).body.data.request_id );
+				requestIds.push( ( await bot.ability( 'agent-governance-fixture/trash-post', { id } ) ).body.data.request_id );
 			}
 
 			// The first went out at once. The other two wait.
@@ -745,7 +755,7 @@ test.describe( 'Agent Governance', () => {
 			const bot = await agent( 'decided-bot' );
 			const requestIds = [];
 			for ( const title of [ 'Decided one', 'Decided two', 'Decided three' ] ) {
-				requestIds.push( ( await bot.ability( 'agg-fixture/trash-post', { id: newPost( title ) } ) ).body.data.request_id );
+				requestIds.push( ( await bot.ability( 'agent-governance-fixture/trash-post', { id: newPost( title ) } ) ).body.data.request_id );
 			}
 			wp( 'agent-governance', 'reject', String( requestIds[ 1 ] ), '--reason=No' );
 
@@ -758,7 +768,7 @@ test.describe( 'Agent Governance', () => {
 
 		test( 'a request close to expiring gets one reminder', async () => {
 			const bot = await agent( 'reminder-bot' );
-			const requestId = ( await bot.ability( 'agg-fixture/trash-post', { id: newPost( 'About to expire' ) } ) ).body.data.request_id;
+			const requestId = ( await bot.ability( 'agent-governance-fixture/trash-post', { id: newPost( 'About to expire' ) } ) ).body.data.request_id;
 			const fresh = mails().length;
 
 			// Too early: nothing yet.
@@ -789,7 +799,7 @@ test.describe( 'Agent Governance', () => {
 			await expect( page.getByLabel( 'Email me when an agent call is held for approval' ) ).not.toBeChecked();
 
 			const bot = await agent( 'quiet-bot' );
-			const requestId = ( await bot.ability( 'agg-fixture/trash-post', { id: newPost( 'Quiet post' ) } ) ).body.data.request_id;
+			const requestId = ( await bot.ability( 'agent-governance-fixture/trash-post', { id: newPost( 'Quiet post' ) } ) ).body.data.request_id;
 			expect( mails() ).toHaveLength( 0 );
 
 			wp( 'db', 'query', `UPDATE wp_agent_governance_requests SET created = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 21 HOUR) WHERE id = ${ requestId }` );
@@ -797,12 +807,12 @@ test.describe( 'Agent Governance', () => {
 			expect( mails() ).toHaveLength( 0 );
 
 			// Still there for them to decide in wp-admin.
-			await page.goto( `${ SCREEN }&tab=requests&request=${ requestId }` );
+			await page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ requestId }` );
 			await expect( page.getByRole( 'button', { name: 'Approve and run' } ) ).toBeVisible();
 			await bot.context.dispose();
 		} );
 
-		test( 'WP-CLI and the ability show and change the settings', async () => {
+		test( 'WP-CLI shows and changes the settings', async () => {
 			wp( 'agent-governance', 'notify-user', 'admin', '--reminder=off' );
 			expect( JSON.parse( wp( 'agent-governance', 'notify-user', 'admin', '--format=json' ) )[ 0 ] ).toMatchObject( { reminder: 'off', email: 'on' } );
 			wp( 'agent-governance', 'settings', '--batch-minutes=2', '--reminder-hours=3' );
@@ -810,9 +820,8 @@ test.describe( 'Agent Governance', () => {
 			expect( succeeds( 'agent-governance', 'settings', '--webhook-format=xml' ) ).toBe( false );
 			expect( succeeds( 'agent-governance', 'notify-test' ) ).toBe( false );
 
-			const out = JSON.parse( wpEval( 'wp_set_current_user( 1 ); echo wp_json_encode( wp_get_ability( "agent-governance/get-notification-settings" )->execute( array() ) );' ) );
-			expect( out.me ).toEqual( { email: true, reminder: false, notice: true } );
-			expect( out.site ).toMatchObject( { webhook: false, batch_minutes: 2, reminder_hours: 3 } );
+			expect( JSON.parse( wp( 'agent-governance', 'notify-user', 'admin', '--format=json' ) )[ 0 ] ).toMatchObject( { email: 'on', reminder: 'off', notice: 'on' } );
+			expect( option( 'agent_governance_settings' ) ).toMatchObject( { webhook_url: '' } );
 		} );
 
 		test( 'an approver who cannot open the post is not emailed about it', async () => {
@@ -834,13 +843,13 @@ test.describe( 'Agent Governance', () => {
 
 		test( 'the tab title count follows the queue without a reload', async ( { page } ) => {
 			const bot = await agent( 'tab-bot' );
-			await bot.ability( 'agg-fixture/trash-post', { id: newPost( 'Tab one' ) } );
+			await bot.ability( 'agent-governance-fixture/trash-post', { id: newPost( 'Tab one' ) } );
 			await page.goto( `${ SCREEN }&tab=requests` );
 			await expect.poll( () => page.title() ).toMatch( /^\(\d+\) / );
 			const count = () => page.title().then( ( title ) => Number( ( title.match( /^\((\d+)\)/ ) || [] )[ 1 ] ) );
 			const before = await count();
 
-			await bot.ability( 'agg-fixture/trash-post', { id: newPost( 'Tab two' ) } );
+			await bot.ability( 'agent-governance-fixture/trash-post', { id: newPost( 'Tab two' ) } );
 			await page.evaluate( () => window.wp.heartbeat.connectNow() );
 			await expect.poll( count ).toBe( before + 1 );
 			await bot.context.dispose();
@@ -886,7 +895,7 @@ test.describe( 'Agent Governance', () => {
 			expect( session ).toBeTruthy();
 			await rpc( { jsonrpc: '2.0', method: 'notifications/initialized' }, session );
 
-			const called = await rpc( { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'mcp-adapter-execute-ability', arguments: { ability_name: 'agg-fixture/trash-post', parameters: { id } } } }, session );
+			const called = await rpc( { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'mcp-adapter-execute-ability', arguments: { ability_name: 'agent-governance-fixture/trash-post', parameters: { id } } } }, session );
 			const text = called.body.result.content[ 0 ].text;
 			expect( text ).toMatch( /request #\d+/ );
 			const requestId = Number( text.match( /request #(\d+)/ )[ 1 ] );
@@ -894,10 +903,11 @@ test.describe( 'Agent Governance', () => {
 			expect( sql( `SELECT via, session, status FROM wp_agent_governance_requests WHERE id = ${ requestId }` )[ 0 ] ).toEqual( [ 'mcp', `mcp:${ session }`, 'pending' ] );
 			expect( post( id, 'post_status' ) ).toBe( 'publish' );
 
-			// Approving over MCP is refused too.
+			// MCP offers no ability of this plugin, so there is nothing to approve with.
 			const self = await rpc( { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'mcp-adapter-execute-ability', arguments: { ability_name: 'agent-governance/decide-request', parameters: { id: requestId, decision: 'approve' } } } }, session );
-			expect( JSON.stringify( self.body ) ).toContain( 'An agent cannot approve its own request.' );
+			expect( JSON.stringify( self.body ) ).not.toContain( '"status":"executed"' );
 			expect( one( `SELECT status FROM wp_agent_governance_requests WHERE id = ${ requestId }` ) ).toBe( 'pending' );
+			expect( post( id, 'post_status' ) ).toBe( 'publish' );
 			await bot.context.dispose();
 		} );
 
@@ -907,7 +917,7 @@ test.describe( 'Agent Governance', () => {
 			const input = [
 				{ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } } },
 				{ jsonrpc: '2.0', method: 'notifications/initialized' },
-				{ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'mcp-adapter-execute-ability', arguments: { ability_name: 'agg-fixture/trash-post', parameters: { id } } } },
+				{ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'mcp-adapter-execute-ability', arguments: { ability_name: 'agent-governance-fixture/trash-post', parameters: { id } } } },
 			]
 				.map( ( line ) => JSON.stringify( line ) )
 				.join( '\n' );
@@ -916,7 +926,7 @@ test.describe( 'Agent Governance', () => {
 
 			expect( output ).toMatch( /request #\d+/ );
 			const requestId = Number( output.match( /request #(\d+)/ )[ 1 ] );
-			expect( sql( `SELECT identity, via, target FROM wp_agent_governance_requests WHERE id = ${ requestId }` )[ 0 ] ).toEqual( [ 'user:1', 'mcp', 'agg-fixture/trash-post' ] );
+			expect( sql( `SELECT identity, via, target FROM wp_agent_governance_requests WHERE id = ${ requestId }` )[ 0 ] ).toEqual( [ 'user:1', 'mcp', 'agent-governance-fixture/trash-post' ] );
 			expect( post( id, 'post_status' ) ).toBe( 'publish' );
 		} );
 	} );
@@ -952,7 +962,7 @@ test.describe( 'Agent Governance', () => {
 			try {
 				const write = await bot.call( 'POST', `/wp/v2/posts/${ id }`, { title: 'Changed while frozen' } );
 				expect( write.status ).toBe( 423 );
-				const ability = await bot.ability( 'agg-fixture/trash-post', { id } );
+				const ability = await bot.ability( 'agent-governance-fixture/trash-post', { id } );
 				expect( ability.status ).toBe( 423 );
 			} finally {
 				wp( 'axle-read-only-mode', 'off' );
@@ -963,13 +973,13 @@ test.describe( 'Agent Governance', () => {
 			const rows = sql( `SELECT source, target, decision, result FROM wp_agent_governance_log WHERE identity = '${ bot.identity }' ORDER BY id` );
 			expect( rows ).toEqual( [
 				[ 'rest', `/wp/v2/posts/${ id }`, 'refused', 'axle_read_only_mode' ],
-				[ 'ability', 'agg-fixture/trash-post', 'refused', 'axle_read_only_mode' ],
+				[ 'ability', 'agent-governance-fixture/trash-post', 'refused', 'axle_read_only_mode' ],
 			] );
 			expect( Number( one( `SELECT COUNT(*) FROM wp_agent_governance_requests WHERE identity = '${ bot.identity }'` ) ) ).toBe( 0 );
 			expect( JSON.parse( wp( 'agent-governance', 'log', `--identity=${ bot.uuid }`, '--status=refused', '--format=json' ) ) ).toHaveLength( 2 );
 
-			await page.goto( `${ SCREEN }&tab=activity&decision=refused&identity=${ encodeURIComponent( bot.identity ) }` );
-			const shown = page.locator( '.agg-activity tbody tr' );
+			await page.goto( `${ SCREEN }&tab=activity&agent_governance_outcome=refused&agent_governance_agent=${ encodeURIComponent( bot.identity ) }` );
+			const shown = page.locator( '.agent-governance-activity tbody tr' );
 			await expect( shown ).toHaveCount( 2 );
 			await expect( shown.first() ).toContainText( 'Refused' );
 			await expect( shown.first() ).toContainText( 'Axle Read-Only Mode freeze' );

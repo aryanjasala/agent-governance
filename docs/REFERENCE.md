@@ -1,5 +1,7 @@
 # Reference
 
+Agent Governance governs agents. It holds, refuses and logs the calls agents make through abilities and the REST API, and it adds no way in of its own: it registers no abilities and no REST routes. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the capability and a nonce, or with WP-CLI on the server.
+
 ## How a call becomes an agent call
 
 A call counts as an agent's when it carries a sign of an agent:
@@ -27,9 +29,9 @@ Each agent has an **identity**: `app:<uuid>` for an application password, so eac
 
 The policy engine decides each call in this order:
 
-1. Agent Governance's own abilities always run. Their permission checks guard them.
-2. While agents are **paused**, every write is refused with HTTP 423.
-3. Over the **rate limit** (60 calls a minute per agent by default, refused calls and polling not counted), HTTP 429 with a `Retry-After` header: the seconds until the oldest counted call leaves the one-minute window.
+1. While agents are **paused**, every write is refused with HTTP 423.
+2. Over the **rate limit** (60 calls a minute per agent by default, refused calls not counted), HTTP 429 with a `Retry-After` header: the seconds until the oldest counted call leaves the one-minute window.
+3. A REST call that would deactivate, delete or update Agent Governance itself (`/wp/v2/plugins/agent-governance/agent-governance`) waits for approval, whatever the rules say, so an agent cannot switch off what governs it.
 4. The first matching **rule** of the most specific scope: the agent (application password), then its user, then its role, then every agent.
 5. The **default** for the kind of call.
 
@@ -68,16 +70,16 @@ A held call is stored with its full input and a dry-run preview, and the agent g
 ```json
 {
   "code": "agent_governance_pending",
-  "message": "This call needs approval from a site administrator before it runs. It was saved as request #12. ...",
-  "data": { "status": 202, "request_id": 12, "poll": { "ability": "agent-governance/get-request", "input": { "id": 12 } } }
+  "message": "This call needs approval from a person before it runs. It was saved as request #12. ...",
+  "data": { "status": 202, "request_id": 12 }
 }
 ```
 
-Through MCP only the message gets through, so it names the request.
+Through MCP only the message gets through, so it names the request. The agent does not need to send the call again: if a person approves it, it runs then.
 
-Approvers (the `agent_governance_approve` capability, given to administrators on activation) get an email and a notice in wp-admin, a count on the menu, and the request with its preview under **Tools > AI Agents**. See [Telling approvers](#telling-approvers).
+Approvers (the `agent_governance_approve` capability, given to administrators on activation) get an email, a count in the toolbar and on the menu, and the request with its preview under **Tools > AI Agents**. See [Telling approvers](#telling-approvers).
 
-A site is never left without an approver. If something takes `agent_governance_approve` off every role, such as a role clean-up tool, anyone with `manage_options` approves until a role has it again (`agent_governance_fallback_capability`). People who manage options see a notice with a **Give it back to Administrator** button, Site Health reports it as critical, and `wp agent-governance restore-capability` does the same from the command line.
+A site is never left without an approver. If something takes `agent_governance_approve` off every role, such as a role clean-up tool, anyone with `manage_options` approves until a role has it again (`agent_governance_fallback_capability`). People who manage options see a notice on **Tools > AI Agents** with a **Give it back to Administrator** button, Site Health reports it as critical, and `wp agent-governance restore-capability` does the same from the command line.
 
 - **Approve and run** runs the call right away as the user the agent signed in as: the current user is switched for the call and back after. Abilities run through the Abilities API again, so their checks still apply. REST calls are sent again with `rest_do_request()`. The request becomes `executed`, or `failed` with the error, and stores the result.
 - **Reject** stores your reason, which the agent sees.
@@ -85,7 +87,7 @@ A site is never left without an approver. If something takes `agent_governance_a
 
 Once a request is decided, its input is stored with secrets removed.
 
-Deciding a request is refused to any caller signed in with an application password or coming through MCP, so an agent cannot approve its own request, or another agent's.
+Requests are decided only on the Requests tab, in the editor panel (both wp-admin, with the login cookie and a nonce) and with WP-CLI. There is no ability or REST route for it, and the editor panel's actions also refuse any caller signed in with an application password or coming through MCP, so an agent cannot approve its own request, or another agent's.
 
 ### Dry-run previews
 
@@ -122,7 +124,7 @@ When a call is held, approvers hear about it by email and, if you set one, by we
 
 - **Bursts.** The first request after a quiet spell goes out at once. Requests that arrive within the group time (5 minutes by default) of the last message wait and go out together as one email per approver and one webhook message. Requests decided in the meantime are left out. `0` sends each one at once.
 - **Reminders.** The hourly clean-up reminds approvers once about each request that expires within 4 hours. A request waits a day by default. The setting is in hours; `0` turns reminders off. A lead longer than half the waiting time counts as half of it.
-- **Per person.** On their own profile, each approver turns off the email, the reminder and the notice in wp-admin. `wp agent-governance notify-user <user>` does the same, and the `agent-governance/get-notification-settings` ability reads them. Agents cannot change them.
+- **Per person.** On their own profile, each approver turns off the email, the reminder and the count in the toolbar. `wp agent-governance notify-user <user>` does the same. Agents cannot change them.
 - **Who is told.** Only approvers who could open what the call touches, as in [Who may decide a request](#who-may-decide-a-request). The webhook has no person, so it shows details only for objects the user who saved it could open. For other requests it carries the request ID and the link. Nobody who is not an approver is told anything.
 - **Webhook.** Set the address on **Tools > AI Agents > Policies**, pick JSON or Slack, and use **Save and send a test**. The address must be `http` or `https`, and WordPress refuses private network addresses. The last result shows next to the field, and Site Health warns while the webhook fails. Email is not affected when it does.
 
@@ -172,17 +174,17 @@ Open a post in the block editor after an agent changed it, and the Document side
 - **Who and when**: "Content assistant (maria) changed this 2 hours ago", or "created this post".
 - **View changes**: each field the agent changed, title, content, excerpt and status, with the side before and the side after.
 - **Undo this change**: puts this post back as it was just before the agent's latest call, or moves a post the agent created to the trash. It does not touch the agent's other posts; **Rollback** on the Sessions tab still undoes a whole session. What the post is now stays in its revisions first, so the undo can be undone.
-- **A save in between**: when a person saved the post after the agent, the panel says so, and the button is **Undo anyway**. Nothing is undone without that second click. The same refusal comes from WP-CLI (`--force` overrides it) and the ability (`force`).
+- **A save in between**: when a person saved the post after the agent, the panel says so, and the button is **Undo anyway**. Nothing is undone without that second click. The same refusal comes from WP-CLI (`--force` overrides it).
 - **Unsaved edits**: the buttons wait until you saved, since the next save would otherwise bring the agent's version back.
 - **A held request on this post**: approvers see what it would change, with **Approve** (confirmed in place) and **Reject** (with a reason the agent sees). Approving changes the post, so the panel asks you to reload the editor afterwards.
 
-Who sees what is decided by the server for each post. The panel's routes under `agent-governance/v1/` answer 403, with no data, for a person who cannot edit the post, so the panel never shows a change or a held request on an object its viewer cannot edit. Held requests need the approver capability too, and only those the person may review (`edit_post` of the object) are listed. Undo needs `edit_post`, or `delete_post` for a post the agent created, and `agent_governance_can_undo_change` changes that. Application passwords and MCP can never undo or decide.
+Who sees what is decided by the server for each post. The panel talks to three wp-admin actions (`admin-ajax.php` with `agent_governance_editor_state`, `agent_governance_editor_undo` and `agent_governance_editor_decide`), which need the login cookie and the panel's nonce. They answer 403, with no data, for a person who cannot edit the post, so the panel never shows a change or a held request on an object its viewer cannot edit. Held requests need the approver capability too, and only those the person may review (`edit_post` of the object) are listed. Undo needs `edit_post`, or `delete_post` for a post the agent created, and `agent_governance_can_undo_change` changes that. Application passwords and MCP can never undo or decide.
 
 The index behind it is the `{prefix}agent_governance_posts` table, written when a call is logged, so a post finds its calls without reading the whole log.
 
 ### Waiting counts
 
-The notice, the admin bar item, the menu bubble, the tab title and the Requests tab count only the waiting requests the signed-in person may open and decide. An approver who cannot edit a draft does not count the request that touches it, and sees no title for it. The count is cached per person until a request changes, over the newest 500 waiting requests (`agent_governance_count_scan_limit`). WP-CLI, which has no signed-in person, shows the whole queue.
+The toolbar item, the menu bubble, the tab title and the Requests tab count only the waiting requests the signed-in person may open and decide. An approver who cannot edit a draft does not count the request that touches it, and sees no title for it. The count is cached per person until a request changes, over the newest 500 waiting requests (`agent_governance_count_scan_limit`). WP-CLI, which has no signed-in person, shows the whole queue.
 
 ### Revoked credentials
 
@@ -209,7 +211,8 @@ An approved call runs as the user the agent signed in as, so it is refused, and 
 | `agent_governance_suggestion_accepted` | action | `( array $rule, array $suggestion, int $user_id )`. Someone accepted a suggested rule |
 | `agent_governance_suggestion_dismissed` | action | `( string $key, int $user_id )`. Someone hid a suggestion |
 | `agent_governance_can_review_request` | filter | `( bool $allowed, array $request, int $user_id )`. Whether a user may see what a request touches and decide it |
-| `agent_governance_show_admin_bar` | filter | `( bool $show )`. Whether approvers see the waiting count in the admin bar. Default true |
+| `agent_governance_show_admin_bar` | filter | `( bool $show )`. Whether approvers see the waiting count in the admin bar. Default true. The site's "Show the number of waiting calls in the toolbar" setting and each approver's own choice turn it off too |
+| `agent_governance_mcp_adapter_active` | filter | `( bool $active )`. Whether the MCP adapter counts as active, for the Get started card. Default true when its main class is loaded |
 | `agent_governance_evidence` | filter | `( array $payload, string $session )`. The evidence file before it is signed |
 | `agent_governance_evidence_key` | filter | `( string $key )`. The key evidence is signed with. Default derived from the authentication salt |
 | `agent_governance_evidence_exported` | action | `( string $session, int $calls )`. After an evidence file was made |
@@ -217,7 +220,7 @@ An approved call runs as the user the agent signed in as, so it is refused, and 
 | `agent_governance_approver_roles` | filter | `( string[] $roles )`. Roles given the approver capability on activation and by the "Give it back" button. Default `administrator` |
 | `agent_governance_fallback_capability` | filter | `( string $capability )`. Who approves while no role has the approver capability. Default `manage_options`. An empty value keeps the default |
 | `agent_governance_remove_capability_on_deactivate` | filter | `( bool $remove )`. Whether deactivating takes the approver capability off every role. Default true. Activating gives it back |
-| `agent_governance_no_approver_message` | filter | `( string $message )`. The wp-admin notice while no role has the approver capability |
+| `agent_governance_no_approver_message` | filter | `( string $message )`. The notice on Tools > AI Agents while no role has the approver capability |
 | `agent_governance_settings_capability` | filter | `( string $capability )`. Who may change policies and pause agents. Default `manage_options` |
 | `agent_governance_rate_limit` | filter | `( int $per_minute, string $identity )`. 0 turns it off. Default from the setting, 60 |
 | `agent_governance_request_ttl` | filter | `( int $seconds )`. How long a held call waits. Default one day, 60 seconds to 30 days |
@@ -233,13 +236,12 @@ An approved call runs as the user the agent signed in as, so it is refused, and 
 | `agent_governance_webhook_url` | filter | `( string $url )`. The webhook address, for example from a constant |
 | `agent_governance_webhook_payload` | filter | `( array $payload, array $requests, string $kind )`. The body before it is sent as JSON. `$kind` is `held` or `reminder` |
 | `agent_governance_webhook_args` | filter | `( array $args, string $kind )`. The `wp_safe_remote_post()` arguments, for a header such as a token |
-| `agent_governance_default_preferences` | filter | `( array $defaults )`. What `email`, `reminder` and `notice` are for a person who has not chosen. Default all true |
+| `agent_governance_default_preferences` | filter | `( array $defaults )`. What `email`, `reminder` and `notice` (the count in the toolbar) are for a person who has not chosen. Default all true |
 | `agent_governance_notification_queued` | action | `( array $request, int $window )`. A held request waits for the next message because one just went out |
 | `agent_governance_approvers_notified` | action | `( array $requests, string $kind, bool $sent )`. After approvers were told, by email or webhook |
 | `agent_governance_reminder_sent` | action | `( array $requests )`. After approvers were reminded about requests that expire soon |
 | `agent_governance_webhook_sent` | action | `( bool $ok, array $requests, string $kind )`. After a webhook message was sent, and whether the receiver accepted it |
 | `agent_governance_preferences_saved` | action | `( int $user_id, array $new, array $old )`. A person changed their notification settings |
-| `agent_governance_notice_message` | filter | `( string $message, int $count )`. The wp-admin notice about waiting calls |
 | `agent_governance_pending_message` | filter | `( string $message, int $id, array $call )`. What the agent reads when its call is held. Keep the request ID in it |
 | `agent_governance_denied_message` | filter | `( string $message, array $call, array $decision )`. What the agent reads when its call is refused by a rule, the pause or the rate limit |
 | `agent_governance_session_gap` | filter | `( int $seconds )`. Quiet time that starts a new session. Default 1800 |
@@ -275,7 +277,7 @@ An approved call runs as the user the agent signed in as, so it is refused, and 
 | `agent_governance_settings_saved` | action | `( array $settings, array $old )`. The settings changed |
 | `agent_governance_rules_saved` | action | `( array[] $rules, array[] $old )`. The saved rules changed |
 | `agent_governance_cleaned_up` | action | `( array $result )`. After the hourly clean-up: `expired`, `log`, `requests` |
-| `agent_governance_capability_restored` | action | `( string[] $roles, int $user_id )`. The approver capability was given back, from the notice or WP-CLI |
+| `agent_governance_capability_restored` | action | `( string[] $roles, int $user_id )`. The approver capability was given back, from the notice on Tools > AI Agents or WP-CLI |
 | `agent_governance_capability_removed` | action | `( string[] $roles )`. Deactivating took the approver capability off these roles |
 
 `$call` is `source` (`ability` or `rest`), `target` (the ability name or REST route), `method`, `kind` (`readonly`, `write`, `destructive`) and `input`.
@@ -321,24 +323,6 @@ add_filter( 'agent_governance_default_rules', function ( $defaults ) {
 } );
 ```
 
-## Abilities
-
-On WordPress 6.9 and later, Agent Governance registers [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability.
-
-| Ability | Does | Needs |
-| --- | --- | --- |
-| `agent-governance/get-request` | Read-only. A held request by `id`: `status` (pending, approved, rejected, expired, executed, failed), `message`, `reason`, `preview`, `expires` and `result` | the user who made it, or an approver |
-| `agent-governance/list-my-requests` | Read-only. The calling agent's held requests (its application password, or else its user), newest first. `status`, `limit` | any signed-in user |
-| `agent-governance/list-pending` | Read-only. Requests waiting for a decision. `limit` | an approver |
-| `agent-governance/get-notification-settings` | Read-only. The signed-in approver's own `email`, `reminder` and `notice` settings, and the site's: email, whether a webhook is set (never its address), format, group minutes and reminder hours | an approver |
-| `agent-governance/get-post-changes` | Read-only. The latest agent change to a post (`agent`, `ago`, `fields` before and after, whether it was edited since) and the requests held on it that the person may decide. `post_id` | someone who may edit the post |
-| `agent-governance/undo-post-change` | Destructive. Puts one post back as it was before the agent's latest change, or trashes a post the agent created. `post_id`, `force`. Refused through application passwords and MCP, and while a person saved the post since unless `force` | someone who may edit the post, signed in as themselves |
-| `agent-governance/decide-request` | Destructive. `id`, `decision` (`approve` or `reject`), `reason`. Refused through application passwords and MCP | an approver signed in as themselves |
-| `agent-governance/simulate-policy` | Read-only. Replays the log against a draft: `days`, `rules`, `defaults`, `rate_limit`, `without_rule`. Per agent: counts, changes and example calls. Saves nothing | someone who may change policies |
-| `agent-governance/export-session-evidence` | Read-only. The signed evidence file of a session by `session` | an approver |
-
-Run them over REST with `GET .../get-request/run?input[id]=12` and `POST .../decide-request/run` with `{ "input": { "id": 12, "decision": "reject", "reason": "Not this page." } }`.
-
 ## WP-CLI
 
 ```sh
@@ -368,6 +352,8 @@ wp agent-governance cleanup                           # expire overdue requests 
 wp agent-governance restore-capability                # give the approver capability back to Administrator
 ```
 
+`--notice` turns the count of waiting requests in the toolbar on or off.
+
 `<agent>` is an application password UUID, `app:<uuid>`, `user:<id>` or a user login. `--since` takes anything `strtotime()` reads, such as `"2 hours ago"`, and defaults to the start of the agent's latest session.
 
 ## Trying a policy
@@ -381,7 +367,7 @@ wp agent-governance simulate --policy=tighter.json --days=14
 wp agent-governance simulate --without-rule=3fa9c1d2 --format=json
 ```
 
-The policy file is JSON with `rules`, `defaults` and `rate_limit`. Anything left out keeps its live value. The same replay is the read-only ability `agent-governance/simulate-policy`, for people who may change policies.
+The policy file is JSON with `rules`, `defaults` and `rate_limit`. Anything left out keeps its live value. The same replay is **Try this policy** on the Policies tab, for people who may change policies.
 
 ### Suggested rules
 
@@ -389,11 +375,11 @@ When the same agent's same kind of call (an ability name, or a REST method and r
 
 ## Who may decide a request
 
-The approver capability opens the queue. Seeing a preview, an input or a result, and approving or rejecting, also needs access to what the call touches: `edit_post` for the post, `edit_term` for the term, `edit_user` for the user, `manage_options` for settings, `activate_plugins` or `delete_plugins` for plugins, `create_users` and the post type's `create_posts` for new items. An approver without it sees a notice instead, is not emailed the summary, and `get-request`, `list-pending` and `decide-request` leave the request out or refuse it with `agent_governance_forbidden`. Rolling back a session works the same way: posts the person may not edit are left alone and the session stays open. WP-CLI, which has no signed-in person, is trusted. `agent_governance_can_review_request` adds checks for the objects of your own abilities.
+The approver capability opens the queue. Seeing a preview, an input or a result, and approving or rejecting, also needs access to what the call touches: `edit_post` for the post, `edit_term` for the term, `edit_user` for the user, `manage_options` for settings, `activate_plugins` or `delete_plugins` for plugins, `create_users` and the post type's `create_posts` for new items. An approver without it sees a notice instead, is not emailed the summary, and deciding is refused with `agent_governance_forbidden`. Rolling back a session works the same way: posts the person may not edit are left alone and the session stays open. WP-CLI, which has no signed-in person, is trusted. `agent_governance_can_review_request` adds checks for the objects of your own abilities.
 
 ## Evidence
 
-On a session's review screen, **Download signed evidence** gives a JSON file: the calls, what was decided for each, who approved, how long it took and when it was rolled back. Inputs and results are left out. The file carries an HMAC-SHA256 made with a key only this site has (`agent_governance_evidence_key` changes it), so `wp agent-governance verify-evidence <file>` can say whether the file changed. The ability `agent-governance/export-session-evidence` returns the same file.
+On a session's review screen, **Download signed evidence** gives a JSON file: the calls, what was decided for each, who approved, how long it took and when it was rolled back. Inputs and results are left out. The file carries an HMAC-SHA256 made with a key only this site has (`agent_governance_evidence_key` changes it), so `wp agent-governance verify-evidence <file>` can say whether the file changed. `wp agent-governance evidence <session>` writes the same file.
 
 ## Data
 
@@ -405,7 +391,7 @@ On a session's review screen, **Download signed evidence** gives a JSON file: th
 | `agent_governance_settings` option | Pause, rate limit, retention, notifications and the defaults per kind |
 | `agent_governance_rules` option | Saved rules |
 | `agent_governance_outbox`, `agent_governance_last_notified`, `agent_governance_reminded` and `agent_governance_webhook_status` options | Requests waiting for the end of a burst, when the last message went out, requests already reminded about, and how the last webhook message went. Not loaded on every request |
-| `agent_governance_notify` user meta | One person's email, reminder and notice settings |
+| `agent_governance_notify` user meta | One person's email, reminder and toolbar count settings |
 | `agent_governance_db_version` option | Table version. Removed on deactivation, so the next activation sets the capability up again |
 | `agent_governance_approve` capability | Given to administrators on activation. Taken off every role on deactivation and on uninstall, so no role keeps it while the plugin is off |
 

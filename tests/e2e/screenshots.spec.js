@@ -28,32 +28,32 @@ test.describe( 'Screenshots', () => {
 
 	test( '1: the approval queue', async () => {
 		await page.goto( SCREEN );
-		await expect( page.locator( '.agg-requests tbody tr' ) ).toHaveCount( 3 );
+		await expect( page.locator( '.agent-governance-requests tbody tr' ) ).toHaveCount( 3 );
 		await shot( page, 1 );
 	} );
 
 	test( '2: a held request with its preview', async () => {
-		await page.goto( `${ SCREEN }&tab=requests&request=${ pageRequest }` );
-		await expect( page.locator( '.agg-diff' ) ).toBeVisible();
+		await page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ pageRequest }` );
+		await expect( page.locator( '.agent-governance-diff' ) ).toBeVisible();
 		await shot( page, 2, { fullPage: true } );
 	} );
 
 	test( '3: the activity log', async () => {
 		await page.goto( `${ SCREEN }&tab=activity` );
-		await expect( page.locator( '.agg-activity tbody tr' ).first() ).toBeVisible();
+		await expect( page.locator( '.agent-governance-activity tbody tr' ).first() ).toBeVisible();
 		await shot( page, 3 );
 	} );
 
 	test( '4: reviewing a session before rolling it back', async () => {
 		await page.goto( `${ SCREEN }&tab=sessions` );
 		await page.locator( 'tr', { hasText: 'Shop assistant' } ).getByRole( 'link', { name: 'Review' } ).click();
-		await expect( page.locator( '.agg-plan' ) ).toContainText( 'Moves to the trash' );
+		await expect( page.locator( '.agent-governance-plan' ) ).toContainText( 'Moves to the trash' );
 		await shot( page, 4, { fullPage: true } );
 	} );
 
 	test( '5: policies', async () => {
 		await page.goto( `${ SCREEN }&tab=policies` );
-		await expect( page.locator( '.agg-rule' ) ).toHaveCount( 4 );
+		await expect( page.locator( '.agent-governance-rule' ) ).toHaveCount( 4 );
 		await shot( page, 5, { fullPage: true } );
 		wp( 'option', 'delete', 'agent_governance_rules' );
 	} );
@@ -63,10 +63,10 @@ test.describe( 'Screenshots', () => {
 		const agent = await appPasswordClient( 'maria', 'Content assistant' );
 		await agent.call( 'POST', `/wp/v2/posts/${ id }`, { content: 'Our spring sale runs until 7 April, and every bag ships free.' } );
 		await openEditor( page, id );
-		const panel = page.locator( '.agg-editor-panel' );
+		const panel = page.locator( '.agent-governance-editor-panel' );
 		await expect( panel ).toContainText( 'changed this' );
 		await panel.getByRole( 'button', { name: 'View changes' } ).click();
-		await expect( panel.locator( '.agg-editor-diff__side--after' ).first() ).toBeVisible();
+		await expect( panel.locator( '.agent-governance-editor-diff__side--after' ).first() ).toBeVisible();
 		await panel.getByRole( 'heading', { name: 'Agent changes' } ).scrollIntoViewIfNeeded();
 		await page.locator( '.interface-complementary-area' ).evaluate( ( el ) => el.scrollTo( 0, el.scrollHeight ) );
 		await shot( page, 6 );

@@ -7,7 +7,6 @@
 
 namespace AryanX\Axle\AgentGovernance\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Abilities;
 use AryanX\Axle\AgentGovernance\Requests;
 use Brain\Monkey\Functions;
 
@@ -147,7 +146,7 @@ final class PerApproverTest extends AgentTestCase {
 		$this->assertSame( 1, $this->requests->pending_count_for( 3 ) );
 	}
 
-	public function test_the_notice_the_bar_and_the_tab_title_use_the_persons_own_count(): void {
+	public function test_the_bar_and_the_tab_title_use_the_persons_own_count(): void {
 		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'dashboard' ) );
 		Functions\when( 'is_admin_bar_showing' )->justReturn( true );
 		Functions\when( 'admin_url' )->alias(
@@ -162,16 +161,7 @@ final class PerApproverTest extends AgentTestCase {
 		);
 		$this->user_id = 3;
 
-		// Notice.
-		$this->table_answers();
-		ob_start();
-		$this->notifier->notice();
-		$notice = (string) ob_get_clean();
-		$this->assertStringContainsString( '2 AI agent requests are waiting for your approval.', $notice );
-		$this->assertStringNotContainsString( 'secret', $notice );
-
 		// Admin bar.
-		Requests::flush();
 		$this->table_answers();
 		$nodes = array();
 		$bar   = \Mockery::mock();
@@ -182,6 +172,7 @@ final class PerApproverTest extends AgentTestCase {
 		);
 		$this->notifier->admin_bar( $bar );
 		$this->assertSame( '2 agent requests waiting', $nodes[0]['title'] );
+		$this->assertStringNotContainsString( 'secret', (string) wp_json_encode( $nodes ) );
 
 		// Heartbeat, which feeds the tab title.
 		Requests::flush();
@@ -189,31 +180,15 @@ final class PerApproverTest extends AgentTestCase {
 		$this->assertSame( 2, $this->notifier->heartbeat( array(), array( 'agent_governance' => 'pending' ) )['agent_governance_pending'] );
 	}
 
-	public function test_an_approver_with_nothing_to_decide_sees_no_notice_and_no_bar_item(): void {
-		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'dashboard' ) );
+	public function test_an_approver_with_nothing_to_decide_sees_no_bar_item(): void {
 		Functions\when( 'is_admin_bar_showing' )->justReturn( true );
 		$this->user_caps[3] = array();
 		$this->user_id      = 3;
 		$this->table_answers();
 
-		ob_start();
-		$this->notifier->notice();
-		$this->assertSame( '', (string) ob_get_clean() );
-
 		$bar = \Mockery::mock();
 		$bar->shouldReceive( 'add_node' )->never();
 		$this->notifier->admin_bar( $bar );
-	}
-
-	public function test_the_pending_list_ability_shows_no_titles_to_an_approver_without_access(): void {
-		$this->user_id = 3;
-		$this->wpdb->returns['get_results'][] = $this->rows;
-
-		$abilities = new Abilities( $this->requests, $this->approvals, $this->classifier );
-		$listed    = $abilities->list_pending( array() );
-
-		$this->assertCount( 2, $listed );
-		$this->assertStringNotContainsString( 'secret', (string) wp_json_encode( $listed ) );
 	}
 
 	public function test_the_scan_limit_filter_bounds_the_rows_read(): void {

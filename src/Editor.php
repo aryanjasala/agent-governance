@@ -14,18 +14,24 @@ use const AryanX\Axle\AgentGovernance\VERSION;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A small REST API under agent-governance/v1 and the script that draws the panel.
+ * The script that draws the panel, and the three admin-ajax actions behind it.
  *
- * Every route is checked against the post it names: a person who cannot edit
- * the post gets a 403 and no data, so the panel never shows a change, an agent
- * or a held request on something its viewer cannot edit. Deciding a request
- * needs the approver capability on top, and the request must be one the person
- * may review (Review::can), exactly as on the Requests screen.
+ * The actions are wp-admin only: they need the signed-in person's cookie and
+ * the panel's nonce, so an agent with an application password or MCP cannot
+ * reach them. Every action is checked against the post it names: a person who
+ * cannot edit the post gets a 403 and no data, so the panel never shows a
+ * change, an agent or a held request on something its viewer cannot edit.
+ * Deciding a request needs the approver capability on top, and the request
+ * must be one the person may review (Review::can), exactly as on the Requests
+ * screen.
  */
 final class Editor implements Service {
 
-	public const REST_NAMESPACE = 'agent-governance/v1';
-	public const HANDLE         = 'agent-governance-editor';
+	public const HANDLE        = 'agent-governance-editor';
+	public const NONCE         = 'agent_governance_editor';
+	public const ACTION_STATE  = 'agent_governance_editor_state';
+	public const ACTION_UNDO   = 'agent_governance_editor_undo';
+	public const ACTION_DECIDE = 'agent_governance_editor_decide';
 
 	/**
 	 * The index from posts to calls.
@@ -92,101 +98,105 @@ final class Editor implements Service {
 	 * Adds the hooks.
 	 */
 	public function register(): void {
-		add_action( 'rest_api_init', array( $this, 'routes' ) );
+		add_action( 'wp_ajax_' . self::ACTION_STATE, array( $this, 'ajax_state' ) );
+		add_action( 'wp_ajax_' . self::ACTION_UNDO, array( $this, 'ajax_undo' ) );
+		add_action( 'wp_ajax_' . self::ACTION_DECIDE, array( $this, 'ajax_decide' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue' ) );
 	}
 
 	/**
-	 * Registers the routes.
+	 * Action: the panel's state for one post.
 	 */
-	public function routes(): void {
-		register_rest_route(
-			self::REST_NAMESPACE,
-			'/posts/(?P<id>\d+)',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_state' ),
-				'permission_callback' => array( $this, 'can_edit' ),
-				'args'                => array(
-					'id' => array(
-						'type'     => 'integer',
-						'required' => true,
-					),
-				),
-			)
-		);
+	public function ajax_state(): void {
+		if ( ! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
+			self::respond( self::expired() );
+		}
 
-		register_rest_route(
-			self::REST_NAMESPACE,
-			'/posts/(?P<id>\d+)/undo',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'undo' ),
-				'permission_callback' => array( $this, 'can_edit' ),
-				'args'                => array(
-					'id'     => array(
-						'type'     => 'integer',
-						'required' => true,
-					),
-					'log_id' => array(
-						'type'        => 'integer',
-						'required'    => true,
-						'description' => 'The call the panel showed. Refused when a newer one changed the post.',
-					),
-					'force'  => array(
-						'type'    => 'boolean',
-						'default' => false,
-					),
-				),
-			)
-		);
+		self::respond( $this->panel_state( isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0 ) );
+	}
 
-		register_rest_route(
-			self::REST_NAMESPACE,
-			'/requests/(?P<id>\d+)/decide',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'decide' ),
-				'permission_callback' => array( $this, 'can_decide' ),
-				'args'                => array(
-					'id'       => array(
-						'type'     => 'integer',
-						'required' => true,
-					),
-					'decision' => array(
-						'type'     => 'string',
-						'enum'     => array( 'approve', 'reject' ),
-						'required' => true,
-					),
-					'reason'   => array(
-						'type'      => 'string',
-						'maxLength' => 1000,
-					),
-				),
+	/**
+	 * Action: undoes the latest agent change to a post.
+	 */
+	public function ajax_undo(): void {
+		if ( ! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
+			self::respond( self::expired() );
+		}
+
+		self::respond(
+			$this->undo(
+				isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0,
+				isset( $_POST['log_id'] ) ? absint( $_POST['log_id'] ) : 0,
+				isset( $_POST['force'] ) && '1' === sanitize_key( wp_unslash( $_POST['force'] ) )
 			)
 		);
 	}
 
 	/**
-	 * Whether the person may edit the post a route names.
-	 *
-	 * @param \WP_REST_Request $request Request.
-	 * @return bool
+	 * Action: approves or rejects a request held on a post.
 	 */
-	public function can_edit( $request ): bool {
-		$id = (int) $request['id'];
+	public function ajax_decide(): void {
+		if ( ! check_ajax_referer( self::NONCE, '_ajax_nonce', false ) ) {
+			self::respond( self::expired() );
+		}
 
-		return $id > 0 && (bool) get_post( $id ) && current_user_can( 'edit_post', $id );
+		self::respond(
+			$this->decide(
+				isset( $_POST['request_id'] ) ? absint( $_POST['request_id'] ) : 0,
+				isset( $_POST['decision'] ) ? sanitize_key( wp_unslash( $_POST['decision'] ) ) : '',
+				isset( $_POST['reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reason'] ) ) : ''
+			)
+		);
 	}
 
 	/**
-	 * Whether the person may decide held requests at all. The request itself is
-	 * checked in decide() and again by Approvals.
+	 * Sends a result as JSON and stops. An error is sent as its code and
+	 * message, with its HTTP status.
 	 *
+	 * @param array|\WP_Error $result Result.
+	 */
+	private static function respond( $result ): void {
+		if ( is_wp_error( $result ) ) {
+			$data   = $result->get_error_data();
+			$status = is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 400;
+			wp_send_json(
+				array(
+					'code'    => $result->get_error_code(),
+					'message' => $result->get_error_message(),
+				),
+				$status
+			);
+		}
+
+		wp_send_json( $result );
+	}
+
+	/**
+	 * The error for a missing or stale nonce.
+	 *
+	 * @return \WP_Error
+	 */
+	private static function expired(): \WP_Error {
+		return new \WP_Error( 'agent_governance_bad_nonce', __( 'Your session has expired. Reload the editor and try again.', 'agent-governance' ), array( 'status' => 403 ) );
+	}
+
+	/**
+	 * Whether the current person may edit a post.
+	 *
+	 * @param int $post_id Post ID.
 	 * @return bool
 	 */
-	public function can_decide(): bool {
-		return is_user_logged_in() && current_user_can( Notifier::capability() );
+	public function can_edit( int $post_id ): bool {
+		return $post_id > 0 && (bool) get_post( $post_id ) && current_user_can( 'edit_post', $post_id );
+	}
+
+	/**
+	 * The error when the person may not edit the post.
+	 *
+	 * @return \WP_Error
+	 */
+	private static function forbidden(): \WP_Error {
+		return new \WP_Error( 'agent_governance_forbidden', __( 'You are not allowed to change this post.', 'agent-governance' ), array( 'status' => 403 ) );
 	}
 
 	/**
@@ -219,27 +229,43 @@ final class Editor implements Service {
 		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/editor.css', PLUGIN_FILE ), array(), VERSION );
 		wp_enqueue_script( self::HANDLE, plugins_url( 'assets/editor.js', PLUGIN_FILE ), array( 'wp-plugins', 'wp-editor', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), VERSION, true );
 		wp_set_script_translations( self::HANDLE, 'agent-governance' );
-		wp_add_inline_script( self::HANDLE, 'window.agentGovernanceEditor = ' . wp_json_encode( array( 'base' => '/' . self::REST_NAMESPACE ) ) . ';', 'before' );
+		wp_add_inline_script(
+			self::HANDLE,
+			'window.agentGovernanceEditor = ' . wp_json_encode(
+				array(
+					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+					'nonce'   => wp_create_nonce( self::NONCE ),
+					'actions' => array(
+						'state'  => self::ACTION_STATE,
+						'undo'   => self::ACTION_UNDO,
+						'decide' => self::ACTION_DECIDE,
+					),
+				)
+			) . ';',
+			'before'
+		);
 	}
 
 	/**
-	 * Route: the panel's state for one post.
+	 * The panel's state for one post, for a person who may edit it.
 	 *
-	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response
+	 * @param int $post_id Post ID.
+	 * @return array|\WP_Error
 	 */
-	public function get_state( $request ) {
-		$post = get_post( (int) $request['id'] );
+	public function panel_state( int $post_id ) {
+		if ( ! $this->can_edit( $post_id ) ) {
+			return self::forbidden();
+		}
+
+		$post = get_post( $post_id );
 		if ( ! $post || ! self::wanted( $post ) ) {
-			return rest_ensure_response(
-				array(
-					'change'   => null,
-					'requests' => array(),
-				)
+			return array(
+				'change'   => null,
+				'requests' => array(),
 			);
 		}
 
-		return rest_ensure_response( $this->state( $post ) );
+		return $this->state( $post );
 	}
 
 	/**
@@ -469,15 +495,23 @@ final class Editor implements Service {
 	}
 
 	/**
-	 * Route: undoes the latest agent change to a post.
+	 * Undoes the latest agent change to a post, for the panel.
 	 *
-	 * @param \WP_REST_Request $request Request.
+	 * @param int  $post_id Post ID.
+	 * @param int  $log_id  The call the panel showed. Refused when a newer one changed the post.
+	 * @param bool $force   Undo although somebody saved the post since.
 	 * @return array|\WP_Error
 	 */
-	public function undo( $request ) {
-		$post_id = (int) $request['id'];
+	public function undo( int $post_id, int $log_id, bool $force ) {
+		// Only a person in wp-admin may undo, never an agent.
+		if ( $this->classifier->is_machine() ) {
+			return self::machine();
+		}
+		if ( ! $this->can_edit( $post_id ) ) {
+			return self::forbidden();
+		}
 
-		return $this->undo_change( $post_id, (int) $request['log_id'], (bool) $request['force'], get_current_user_id() );
+		return $this->undo_change( $post_id, $log_id, $force, get_current_user_id() );
 	}
 
 	/**
@@ -543,23 +577,29 @@ final class Editor implements Service {
 	}
 
 	/**
-	 * Route: approves or rejects a request held on a post.
+	 * Approves or rejects a request held on a post, for the panel.
 	 *
-	 * @param \WP_REST_Request $request Request.
+	 * @param int    $id       Request ID.
+	 * @param string $decision approve or reject.
+	 * @param string $reason   Why, shown to the agent.
 	 * @return array|\WP_Error
 	 */
-	public function decide( $request ) {
+	public function decide( int $id, string $decision, string $reason = '' ) {
 		// An agent must not decide a request, its own or another's.
 		if ( $this->classifier->is_machine() ) {
-			return new \WP_Error( 'agent_governance_agent_cannot_decide', __( 'Requests can only be decided by a person signed in to WordPress, not through an application password or MCP.', 'agent-governance' ), array( 'status' => 403 ) );
+			return self::machine();
+		}
+		if ( ! is_user_logged_in() || ! current_user_can( Notifier::capability() ) ) {
+			return new \WP_Error( 'agent_governance_forbidden', __( 'Sorry, you are not allowed to decide agent requests.', 'agent-governance' ), array( 'status' => 403 ) );
+		}
+		if ( ! in_array( $decision, array( 'approve', 'reject' ), true ) ) {
+			return new \WP_Error( 'agent_governance_bad_decision', __( 'Choose approve or reject.', 'agent-governance' ), array( 'status' => 400 ) );
 		}
 
-		$id   = (int) $request['id'];
-		$user = get_current_user_id();
-
-		$result = 'approve' === $request['decision']
+		$user   = get_current_user_id();
+		$result = 'approve' === $decision
 			? $this->approvals->approve( $id, $user )
-			: $this->approvals->reject( $id, $user, (string) $request['reason'] );
+			: $this->approvals->reject( $id, $user, $reason );
 
 		if ( is_wp_error( $result ) ) {
 			return $result;
@@ -570,5 +610,14 @@ final class Editor implements Service {
 			'status'  => (string) $result['status'],
 			'message' => Requests::status_label( (string) $result['status'] ),
 		);
+	}
+
+	/**
+	 * The error for a call that comes from an agent.
+	 *
+	 * @return \WP_Error
+	 */
+	private static function machine(): \WP_Error {
+		return new \WP_Error( 'agent_governance_agent_cannot_decide', __( 'Only a person signed in to wp-admin can do this, not an agent through an application password or MCP.', 'agent-governance' ), array( 'status' => 403 ) );
 	}
 }

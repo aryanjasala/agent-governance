@@ -16,8 +16,8 @@ foreach ( array(
 	'WEEK_IN_SECONDS'        => 604800,
 	'JSON_PRETTY_PRINT'      => 128,
 	'JSON_UNESCAPED_SLASHES' => 64,
-) as $agg_name => $agg_value ) {
-	defined( $agg_name ) || define( $agg_name, $agg_value );
+) as $agent_governance_name => $agent_governance_value ) {
+	defined( $agent_governance_name ) || define( $agent_governance_name, $agent_governance_value );
 }
 
 // The main plugin file defines these; the tests do not load it.

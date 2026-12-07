@@ -121,46 +121,25 @@ final class SupportTest extends AgentTestCase {
 		$this->assertFalse( Schema::tables_exist() );
 	}
 
-	public function test_requirements_need_69_and_the_abilities_api(): void {
+	public function test_without_the_abilities_api_the_screen_says_what_is_not_checked(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			Functions\when( 'get_bloginfo' )->justReturn( '6.8.3' );
+			$this->assertFalse( Requirements::abilities_api() );
+			$this->assertStringContainsString( 'Agent writes through the REST API are still checked', Requirements::message() );
+			$this->assertStringContainsString( 'this site runs 6.8.3', Requirements::message() );
+		}
+
 		Functions\when( 'wp_register_ability' )->justReturn( true );
-
-		$this->assertTrue( Requirements::met( '6.9.10' ) );
-		$this->assertTrue( Requirements::met( '7.1' ) );
-		$this->assertFalse( Requirements::met( '6.8.3' ) );
-		$this->assertTrue( Requirements::met(), 'The stubbed WordPress is 7.1.' );
+		$this->assertTrue( Requirements::abilities_api() );
+		$this->assertSame( '', Requirements::message(), 'Nothing to say when ability calls are checked.' );
 	}
 
-	public function test_failing_requirements_show_a_notice_and_deactivate(): void {
-		Requirements::fail();
-		$this->assertSame( 10, has_action( 'admin_notices', array( Requirements::class, 'notice' ) ) );
-		$this->assertSame( 10, has_action( 'admin_init', array( Requirements::class, 'deactivate' ) ) );
+	public function test_the_mcp_adapter_is_optional_and_detected(): void {
+		Functions\when( 'did_action' )->justReturn( 0 );
+		$this->assertFalse( Requirements::mcp_adapter() );
 
-		Functions\when( 'plugin_basename' )->justReturn( 'agent-governance/agent-governance.php' );
-		Functions\when( 'is_multisite' )->justReturn( false );
-		Functions\expect( 'deactivate_plugins' )->once()->with( 'agent-governance/agent-governance.php', true, false );
-		Requirements::deactivate();
-
-		Functions\when( 'get_bloginfo' )->justReturn( '6.8.3' );
-		$this->caps = array( 'activate_plugins' => true );
-		ob_start();
-		Requirements::notice();
-		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'needs WordPress 6.9 or later', $html );
-		$this->assertStringContainsString( 'runs 6.8.3', $html );
-
-		$this->caps = array();
-		ob_start();
-		Requirements::notice();
-		$this->assertSame( '', ob_get_clean() );
-	}
-
-	public function test_boot_stops_on_old_wordpress(): void {
-		Functions\when( 'get_bloginfo' )->justReturn( '6.8.3' );
-
-		\AryanX\Axle\AgentGovernance\Plugin::boot();
-
-		$this->assertNull( \AryanX\Axle\AgentGovernance\Plugin::instance() );
-		$this->assertSame( 10, has_action( 'admin_init', array( Requirements::class, 'deactivate' ) ) );
+		Functions\when( 'did_action' )->justReturn( 1 );
+		$this->assertTrue( Requirements::mcp_adapter() );
 	}
 
 	public function test_the_client_ip_filter(): void {
@@ -199,7 +178,7 @@ final class SupportTest extends AgentTestCase {
 		Filters\expectApplied( 'agent_governance_list_per_page' )->once()->andReturn( 1000 );
 		$this->assertSame( 200, Page::per_page() );
 
-		$this->assertSame( 'https://example.com/wp-admin/tools.php?page=agent-governance&tab=requests&request=4', Page::request_url( 4 ) );
+		$this->assertSame( 'https://example.com/wp-admin/tools.php?page=agent-governance&tab=requests&agent_governance_request=4', Page::request_url( 4 ) );
 
 		Functions\when( 'get_current_screen' )->justReturn( null );
 		$this->assertFalse( Page::is_current() );

@@ -15,6 +15,37 @@ defined( 'ABSPATH' ) || exit;
 final class Display {
 
 	/**
+	 * The markup the helpers below build, for wp_kses() where it is printed.
+	 *
+	 * @return array<string, array<string, bool>>
+	 */
+	public static function allowed_html(): array {
+		return array(
+			'span'   => array(
+				'class' => true,
+			),
+			'time'   => array(
+				'class'    => true,
+				'datetime' => true,
+				'title'    => true,
+			),
+			'code'   => array(
+				'dir' => true,
+			),
+			'a'      => array(
+				'href'  => true,
+				'class' => true,
+			),
+			'pre'    => array(
+				'class' => true,
+				'dir'   => true,
+			),
+			'em'     => array(),
+			'strong' => array(),
+		);
+	}
+
+	/**
 	 * A stored UTC datetime as "5 minutes ago", with the exact time on hover.
 	 *
 	 * @param string|null $datetime Y-m-d H:i:s in UTC.
@@ -32,7 +63,7 @@ final class Display {
 	 * @return string Escaped HTML.
 	 */
 	public static function badge( string $value ): string {
-		return sprintf( '<span class="axle-badge axle-badge--%3$s agg-badge agg-badge--%1$s">%2$s</span>', esc_attr( sanitize_html_class( $value ) ), esc_html( self::outcome( $value ) ), esc_attr( self::tone( $value ) ) );
+		return sprintf( '<span class="axle-badge axle-badge--%3$s agent-governance-badge agent-governance-badge--%1$s">%2$s</span>', esc_attr( sanitize_html_class( $value ) ), esc_html( self::outcome( $value ) ), esc_attr( self::tone( $value ) ) );
 	}
 
 	/**
@@ -177,10 +208,10 @@ final class Display {
 	public static function json( ?string $json ): string {
 		$data = json_decode( (string) $json, true );
 		if ( null === $data && 'null' !== trim( (string) $json ) ) {
-			return '<pre class="agg-json" dir="ltr">' . esc_html( (string) $json ) . '</pre>';
+			return '<pre class="agent-governance-json" dir="ltr">' . esc_html( (string) $json ) . '</pre>';
 		}
 
-		return '<pre class="agg-json" dir="ltr">' . esc_html( (string) wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '</pre>';
+		return '<pre class="agent-governance-json" dir="ltr">' . esc_html( (string) wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '</pre>';
 	}
 
 	/**
@@ -192,16 +223,16 @@ final class Display {
 	public static function call( array $row ): string {
 		$method = (string) $row['method'];
 
-		return ( '' !== $method && 'rest' === $row['source'] ? '<span class="axle-badge axle-badge--neutral agg-method">' . esc_html( $method ) . '</span> ' : '' ) . '<code dir="ltr">' . esc_html( (string) $row['target'] ) . '</code>';
+		return ( '' !== $method && 'rest' === $row['source'] ? '<span class="axle-badge axle-badge--neutral agent-governance-method">' . esc_html( $method ) . '</span> ' : '' ) . '<code dir="ltr">' . esc_html( (string) $row['target'] ) . '</code>';
 	}
 
 	/**
 	 * The "back to the list" arrow, pointing the right way in right-to-left languages.
 	 *
-	 * @return string HTML entity.
+	 * @return string The arrow character.
 	 */
 	public static function back_arrow(): string {
-		return function_exists( 'is_rtl' ) && is_rtl() ? '&rarr;' : '&larr;';
+		return function_exists( 'is_rtl' ) && is_rtl() ? "\u{2192}" : "\u{2190}";
 	}
 
 	/**
@@ -235,8 +266,8 @@ final class Display {
 		}
 
 		$labels = array(
-			'own'                 => __( 'Agent Governance ability', 'agent-governance' ),
 			'paused'              => __( 'Paused', 'agent-governance' ),
+			'self'                => __( 'Changes Agent Governance itself', 'agent-governance' ),
 			'rate_limit'          => __( 'Rate limit', 'agent-governance' ),
 			'default'             => __( 'Default', 'agent-governance' ),
 			'approved'            => __( 'Approved', 'agent-governance' ),

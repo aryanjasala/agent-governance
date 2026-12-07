@@ -167,10 +167,11 @@ final class Capability implements Service {
 	}
 
 	/**
-	 * Tells people who manage options that no role can approve agent calls.
+	 * Tells people who manage options, on the plugin's own screen, that no role
+	 * can approve agent calls.
 	 */
 	public function notice(): void {
-		if ( ! current_user_can( Page::settings_capability() ) || self::granted() ) {
+		if ( ! Page::is_current() || ! current_user_can( Page::settings_capability() ) || self::granted() ) {
 			return;
 		}
 
@@ -189,13 +190,13 @@ final class Capability implements Service {
 		$message = (string) apply_filters( 'agent_governance_no_approver_message', $message );
 
 		printf(
-			'<div class="notice notice-error agg-no-approver"><p>%1$s</p><form method="post" action="%2$s"><input type="hidden" name="action" value="%3$s">%4$s<p><button type="submit" class="button button-primary">%5$s</button></p></form></div>',
+			'<div class="notice notice-error is-dismissible agent-governance-no-approver"><p>%1$s</p><form method="post" action="%2$s"><input type="hidden" name="action" value="%3$s">',
 			esc_html( $message ),
 			esc_url( admin_url( 'admin-post.php' ) ),
-			esc_attr( self::RESTORE_ACTION ),
-			wp_nonce_field( self::RESTORE_ACTION, '_wpnonce', true, false ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core's nonce field.
-			esc_html( self::restore_label() )
+			esc_attr( self::RESTORE_ACTION )
 		);
+		wp_nonce_field( self::RESTORE_ACTION );
+		printf( '<p><button type="submit" class="button button-primary">%1$s</button></p></form></div>', esc_html( self::restore_label() ) );
 	}
 
 	/**

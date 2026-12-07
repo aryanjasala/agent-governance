@@ -149,7 +149,7 @@ final class Settings {
 	 * @return string
 	 */
 	public static function clean_webhook_url( $url ): string {
-		$url = esc_url_raw( trim( (string) $url ), array( 'http', 'https' ) );
+		$url = sanitize_url( trim( (string) $url ), array( 'http', 'https' ) );
 
 		return '' !== $url && in_array( wp_parse_url( $url, PHP_URL_SCHEME ), array( 'http', 'https' ), true ) ? $url : '';
 	}

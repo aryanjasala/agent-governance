@@ -140,11 +140,6 @@ final class Plugin {
 			return;
 		}
 
-		if ( ! Requirements::met() ) {
-			Requirements::fail();
-			return;
-		}
-
 		self::$instance = new self();
 		self::$instance->register();
 	}
@@ -249,7 +244,6 @@ final class Plugin {
 			new Preferences(),
 			new Cleanup( $this->settings, $this->log, $this->requests, $this->approvals ),
 			new Privacy( $this->settings, $this->log, $this->requests ),
-			new Abilities( $this->requests, $this->approvals, $this->classifier, $this->simulator, $this->evidence, $this->settings, $this->editor ),
 			new Page( $this->settings, $this->log, $this->requests, $this->approvals, $this->rollback, $this->suggestions, $this->simulator, $this->evidence ),
 			new SiteHealth( $this->settings, $this->requests ),
 			$this->post_index,

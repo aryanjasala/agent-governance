@@ -899,7 +899,7 @@ final class Command {
 	 * : Email approvers when a call is held.
 	 *
 	 * [--notice=<on|off>]
-	 * : Show approvers a notice while calls wait.
+	 * : Show approvers the number of waiting calls in the toolbar.
 	 *
 	 * [--webhook-url=<url>]
 	 * : Post waiting requests to this address. An empty value turns the webhook off. With the global --user, details are shown for what that user could open.
@@ -1037,7 +1037,7 @@ final class Command {
 	 * : Email them before a waiting request expires.
 	 *
 	 * [--notice=<on|off>]
-	 * : Show them a notice in wp-admin while requests wait.
+	 * : Show them the number of waiting requests in the toolbar.
 	 *
 	 * [--format=<format>]
 	 * : Output format.

@@ -69,10 +69,9 @@ final class Notifier implements Service {
 	}
 
 	/**
-	 * Adds the notice.
+	 * Adds the toolbar count, the scheduled messages and the heartbeat answer.
 	 */
 	public function register(): void {
-		add_action( 'admin_notices', array( $this, 'notice' ) );
 		add_action( 'admin_bar_menu', array( $this, 'admin_bar' ), 90 );
 		add_action( self::FLUSH_HOOK, array( $this, 'run_flush' ) );
 		add_action( Schema::CRON_HOOK, array( $this, 'run_remind' ) );
@@ -80,7 +79,8 @@ final class Notifier implements Service {
 	}
 
 	/**
-	 * Adds the number of waiting requests to the admin bar, for approvers.
+	 * Adds the number of waiting requests to the admin bar, for approvers, unless
+	 * the site or the approver turned it off.
 	 *
 	 * @param \WP_Admin_Bar $bar The admin bar.
 	 */
@@ -90,7 +90,7 @@ final class Notifier implements Service {
 		 *
 		 * @param bool $show Default true.
 		 */
-		if ( ! apply_filters( 'agent_governance_show_admin_bar', true ) || ! is_admin_bar_showing() || ! current_user_can( self::capability() ) ) {
+		if ( ! apply_filters( 'agent_governance_show_admin_bar', true ) || ! $this->settings->get( 'notice' ) || ! is_admin_bar_showing() || ! current_user_can( self::capability() ) || ! Preferences::wants( get_current_user_id(), 'notice' ) ) {
 			return;
 		}
 
@@ -426,40 +426,5 @@ final class Notifier implements Service {
 
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One email per approver, for the requests they may open.
 		return (bool) wp_mail( $email['to'], (string) ( $email['subject'] ?? '' ), (string) ( $email['message'] ?? '' ), $email['headers'] ?? array() );
-	}
-
-	/**
-	 * Shows approvers how many requests wait, on every admin screen but ours.
-	 */
-	public function notice(): void {
-		if ( ! $this->settings->get( 'notice' ) || ! current_user_can( self::capability() ) || ! Preferences::wants( get_current_user_id(), 'notice' ) || Page::is_current() ) {
-			return;
-		}
-
-		$count = $this->requests->pending_count_for( get_current_user_id() );
-		if ( ! $count ) {
-			return;
-		}
-
-		$message = sprintf(
-			/* translators: %d: number of requests. */
-			_n( '%d AI agent request is waiting for your approval.', '%d AI agent requests are waiting for your approval.', $count, 'agent-governance' ),
-			$count
-		);
-
-		/**
-		 * Filters the admin notice about waiting agent requests.
-		 *
-		 * @param string $message Message. Plain text.
-		 * @param int    $count   Requests waiting.
-		 */
-		$message = (string) apply_filters( 'agent_governance_notice_message', $message, $count );
-
-		printf(
-			'<div class="notice notice-warning agg-notice"><p>%s <a href="%s">%s</a></p></div>',
-			esc_html( $message ),
-			esc_url( Page::url( 'requests' ) ),
-			esc_html__( 'Review them', 'agent-governance' )
-		);
 	}
 }

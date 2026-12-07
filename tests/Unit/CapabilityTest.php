@@ -137,6 +137,7 @@ final class CapabilityTest extends AgentTestCase {
 
 	public function test_the_notice_shows_only_while_no_role_has_it(): void {
 		$this->caps['manage_options'] = true;
+		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'tools_page_agent-governance' ) );
 		Functions\when( 'esc_url' )->returnArg( 1 );
 		Functions\when( 'wp_nonce_field' )->justReturn( '<input type="hidden" name="_wpnonce" value="n">' );
 		$capability = new Capability();
@@ -154,10 +155,17 @@ final class CapabilityTest extends AgentTestCase {
 		$this->assertStringContainsString( 'manage_options', $html );
 		$this->assertStringContainsString( 'value="agent_governance_restore_capability"', $html );
 		$this->assertStringContainsString( 'Give it back to Administrator', $html );
+		$this->assertStringContainsString( 'is-dismissible', $html );
+
+		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'dashboard' ) );
+		ob_start();
+		$capability->notice();
+		$this->assertSame( '', ob_get_clean(), 'Only on the plugin screen.' );
 	}
 
 	public function test_the_notice_message_filter_and_who_sees_it(): void {
 		$this->strip();
+		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'tools_page_agent-governance' ) );
 		Functions\when( 'esc_url' )->returnArg( 1 );
 		Functions\when( 'wp_nonce_field' )->justReturn( '' );
 		$capability = new Capability();

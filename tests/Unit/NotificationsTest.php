@@ -343,14 +343,14 @@ final class NotificationsTest extends AgentTestCase {
 		$this->assertSame( array( 'email' => false, 'reminder' => true, 'notice' => true ), Preferences::get( 1 ) );
 	}
 
-	public function test_the_notice_respects_the_persons_choice(): void {
-		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'dashboard' ) );
+	public function test_the_toolbar_count_respects_the_persons_choice(): void {
+		Functions\when( 'is_admin_bar_showing' )->justReturn( true );
 		Preferences::save( 1, array( 'notice' => false ) );
 		$this->wpdb->returns['get_var'][] = 3;
 
-		ob_start();
-		$this->notifier->notice();
-		$this->assertSame( '', ob_get_clean() );
+		$bar = \Mockery::mock();
+		$bar->shouldReceive( 'add_node' )->never();
+		$this->notifier->admin_bar( $bar );
 	}
 
 	public function test_the_profile_section_is_for_your_own_profile_as_an_approver(): void {
@@ -421,16 +421,5 @@ final class NotificationsTest extends AgentTestCase {
 		$this->assertTrue( ( new Webhook( $this->settings ) )->test() );
 
 		$this->assertStringContainsString( 'Nothing is waiting', $this->posts[0]['args']['body'] );
-	}
-
-	public function test_the_notification_ability_never_returns_the_address(): void {
-		$this->with_settings( array( 'webhook_url' => 'https://hooks.example.com/secret-path' ) );
-		$abilities = new \AryanX\Axle\AgentGovernance\Abilities( $this->requests, $this->approvals, $this->classifier, null, null, $this->settings );
-
-		$out = $abilities->get_notification_settings();
-
-		$this->assertTrue( $out['site']['webhook'] );
-		$this->assertStringNotContainsString( 'secret-path', (string) wp_json_encode( $out ) );
-		$this->assertTrue( $out['me']['email'] );
 	}
 }

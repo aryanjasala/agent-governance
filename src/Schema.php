@@ -57,10 +57,6 @@ final class Schema {
 	 * Activation: tables, capability and schedule.
 	 */
 	public static function activate(): void {
-		if ( ! Requirements::met() ) {
-			return;
-		}
-
 		self::install();
 	}
 
@@ -186,13 +182,13 @@ final class Schema {
 	public static function create_tables(): void {
 		global $wpdb;
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-
 		$charset = $wpdb->get_charset_collate();
 		$log     = self::log_table();
 		$queue   = self::requests_table();
 		$posts   = self::posts_table();
 
+		// dbDelta() lives in wp-admin, which activation from WP-CLI or a network does not always load.
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta(
 			"CREATE TABLE {$log} (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

@@ -159,7 +159,7 @@ final class Log {
 	/**
 	 * Calls an identity made in the last minute that count towards its rate limit.
 	 *
-	 * Refused calls and Agent Governance's own abilities do not count.
+	 * Refused calls do not count.
 	 *
 	 * @param string $identity Identity key.
 	 * @return int
@@ -168,7 +168,7 @@ final class Log {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A rate limit has to see calls from other requests; indexed on identity and time.
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE identity = %s AND created >= %s AND decision IN ('allowed','held') AND target NOT LIKE %s", Schema::log_table(), $identity, gmdate( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS ), $wpdb->esc_like( Abilities::CATEGORY . '/' ) . '%' ) );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE identity = %s AND created >= %s AND decision IN ('allowed','held')", Schema::log_table(), $identity, gmdate( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS ) ) );
 	}
 
 	/**
@@ -183,7 +183,7 @@ final class Log {
 
 		$now = time();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Same window as recent_calls(), only when a call is refused.
-		$oldest = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(created) FROM %i WHERE identity = %s AND created >= %s AND decision IN ('allowed','held') AND target NOT LIKE %s", Schema::log_table(), $identity, gmdate( 'Y-m-d H:i:s', $now - MINUTE_IN_SECONDS ), $wpdb->esc_like( Abilities::CATEGORY . '/' ) . '%' ) );
+		$oldest = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(created) FROM %i WHERE identity = %s AND created >= %s AND decision IN ('allowed','held')", Schema::log_table(), $identity, gmdate( 'Y-m-d H:i:s', $now - MINUTE_IN_SECONDS ) ) );
 		$wait   = $oldest ? (int) strtotime( $oldest . ' UTC' ) + MINUTE_IN_SECONDS - $now : MINUTE_IN_SECONDS;
 
 		return max( 1, min( MINUTE_IN_SECONDS, $wait ) );
@@ -337,8 +337,8 @@ final class Log {
 
 	/**
 	 * A chunk of the calls a replay decides again, oldest first: every call a
-	 * policy decided (allowed, held or denied), not the runs of approved requests, the refusals by other plugins
-	 * or this plugin's own abilities.
+	 * policy decided (allowed, held or denied), not the runs of approved requests
+	 * or the refusals by other plugins.
 	 *
 	 * @param int $after_id Read rows with a higher ID.
 	 * @param int $limit    Rows to read, 1 to 1000.
@@ -350,7 +350,7 @@ final class Log {
 		$limit = max( 1, min( 1000, $limit ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table, read in chunks by ID for a simulation.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, created, identity, agent, user_id, via, source, target, method, kind, decision FROM %i WHERE id > %d AND decision IN ('allowed','held','denied') AND target NOT LIKE %s ORDER BY id ASC LIMIT %d", Schema::log_table(), $after_id, $wpdb->esc_like( Abilities::CATEGORY . '/' ) . '%', $limit ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, created, identity, agent, user_id, via, source, target, method, kind, decision FROM %i WHERE id > %d AND decision IN ('allowed','held','denied') ORDER BY id ASC LIMIT %d", Schema::log_table(), $after_id, $limit ), ARRAY_A );
 
 		return is_array( $rows ) ? $rows : array();
 	}
