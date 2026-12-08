@@ -1,66 +1,68 @@
 <?php
 /**
- * Removes Agent Governance's tables, settings, capability and schedule, on every site.
+ * Removes the tables, settings, capability and schedule, on every site.
  *
- * @package AgentGovernance
+ * @package AgentApprovals
  */
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 /**
- * Removes Agent Governance data from the current site.
+ * Removes Axle Agent Approvals data from the current site.
  */
-function agent_governance_uninstall_site(): void {
+function axle_agent_approvals_uninstall_site(): void {
 	global $wpdb;
 
-	wp_clear_scheduled_hook( 'agent_governance_cleanup' );
-	wp_clear_scheduled_hook( 'agent_governance_flush_notifications' );
-	delete_option( 'agent_governance_settings' );
-	delete_option( 'agent_governance_rules' );
-	delete_option( 'agent_governance_db_version' );
-	delete_option( 'agent_governance_outbox' );
-	delete_option( 'agent_governance_last_notified' );
-	delete_option( 'agent_governance_reminded' );
-	delete_option( 'agent_governance_webhook_status' );
-	delete_transient( 'agent_governance_suggestions' );
+	// Both names: this plugin's, and agent_governance_ from 1.0.0, published as Agent Governance.
+	foreach ( array( 'axle_agent_approvals_', 'agent_governance_' ) as $axle_agent_approvals_prefix ) {
+		wp_clear_scheduled_hook( $axle_agent_approvals_prefix . 'cleanup' );
+		wp_clear_scheduled_hook( $axle_agent_approvals_prefix . 'flush_notifications' );
+		foreach ( array( 'settings', 'rules', 'db_version', 'outbox', 'last_notified', 'reminded', 'webhook_status' ) as $axle_agent_approvals_option ) {
+			delete_option( $axle_agent_approvals_prefix . $axle_agent_approvals_option );
+		}
+		delete_transient( $axle_agent_approvals_prefix . 'suggestions' );
 
-	foreach ( array( 'agent_governance_dismissed_suggestions', 'agent_governance_steps_dismissed', 'agent_governance_tried_policy', 'agent_governance_notify' ) as $agent_governance_meta ) {
-		delete_metadata( 'user', 0, $agent_governance_meta, '', true );
+		foreach ( array( 'dismissed_suggestions', 'steps_dismissed', 'tried_policy', 'notify' ) as $axle_agent_approvals_meta ) {
+			delete_metadata( 'user', 0, $axle_agent_approvals_prefix . $axle_agent_approvals_meta, '', true );
+		}
+
+		foreach ( wp_roles()->role_objects as $axle_agent_approvals_role ) {
+			$axle_agent_approvals_role->remove_cap( $axle_agent_approvals_prefix . 'approve' );
+		}
+		foreach ( get_users( array( 'capability' => $axle_agent_approvals_prefix . 'approve' ) ) as $axle_agent_approvals_user ) {
+			$axle_agent_approvals_user->remove_cap( $axle_agent_approvals_prefix . 'approve' );
+		}
+
+		foreach ( array( 'log', 'requests', 'posts' ) as $axle_agent_approvals_table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Removing the plugin's own table on uninstall.
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $axle_agent_approvals_prefix . $axle_agent_approvals_table ) );
+		}
 	}
 
-	foreach ( wp_roles()->role_objects as $agent_governance_role ) {
-		$agent_governance_role->remove_cap( 'agent_governance_approve' );
-	}
-
-	foreach ( array( 'agent_governance_log', 'agent_governance_requests', 'agent_governance_posts' ) as $agent_governance_table ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Removing the plugin's own table on uninstall.
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $agent_governance_table ) );
-	}
-
-	wp_cache_delete( 'pending_count', 'agent_governance' );
-	wp_cache_delete( 'pending_gen', 'agent_governance' );
-	wp_cache_delete( 'identities', 'agent_governance' );
+	wp_cache_delete( 'pending_count', 'axle_agent_approvals' );
+	wp_cache_delete( 'pending_gen', 'axle_agent_approvals' );
+	wp_cache_delete( 'identities', 'axle_agent_approvals' );
 }
 
 if ( is_multisite() ) {
-	$agent_governance_offset = 0;
+	$axle_agent_approvals_offset = 0;
 	do {
-		$agent_governance_sites = get_sites(
+		$axle_agent_approvals_sites = get_sites(
 			array(
 				'fields' => 'ids',
 				'number' => 100,
-				'offset' => $agent_governance_offset,
+				'offset' => $axle_agent_approvals_offset,
 			)
 		);
 
-		foreach ( $agent_governance_sites as $agent_governance_site ) {
-			switch_to_blog( $agent_governance_site );
-			agent_governance_uninstall_site();
+		foreach ( $axle_agent_approvals_sites as $axle_agent_approvals_site ) {
+			switch_to_blog( $axle_agent_approvals_site );
+			axle_agent_approvals_uninstall_site();
 			restore_current_blog();
 		}
 
-		$agent_governance_offset += 100;
-	} while ( $agent_governance_sites );
+		$axle_agent_approvals_offset += 100;
+	} while ( $axle_agent_approvals_sites );
 } else {
-	agent_governance_uninstall_site();
+	axle_agent_approvals_uninstall_site();
 }

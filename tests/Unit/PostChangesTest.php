@@ -3,17 +3,17 @@
  * Tests for agent changes in the editor: the index from posts to calls, the
  * panel's state, undoing one post and deciding a held request there.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Editor;
-use AryanX\Axle\AgentGovernance\Log;
-use AryanX\Axle\AgentGovernance\PostIndex;
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\Rollback;
-use AryanX\Axle\AgentGovernance\Settings;
+use AryanX\Axle\AgentApprovals\Editor;
+use AryanX\Axle\AgentApprovals\Log;
+use AryanX\Axle\AgentApprovals\PostIndex;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\Rollback;
+use AryanX\Axle\AgentApprovals\Settings;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 
@@ -63,7 +63,7 @@ final class PostChangesTest extends AgentTestCase {
 		);
 		Functions\when( 'user_can' )->alias(
 			function ( $user, $cap, $id = 0 ) {
-				if ( 'agent_governance_approve' === $cap ) {
+				if ( 'axle_agent_approvals_approve' === $cap ) {
 					return in_array( (int) $user, array( 1, 3 ), true );
 				}
 				// Held ability calls also need manage_options: user 1 is the administrator.
@@ -121,7 +121,7 @@ final class PostChangesTest extends AgentTestCase {
 	 * @return bool
 	 */
 	private function can_now( string $cap, int $id ): bool {
-		if ( 'agent_governance_approve' === $cap ) {
+		if ( 'axle_agent_approvals_approve' === $cap ) {
 			return ! empty( $this->caps[ $cap ] ) || in_array( $this->user_id, array( 1, 3 ), true );
 		}
 
@@ -183,7 +183,7 @@ final class PostChangesTest extends AgentTestCase {
 
 		$this->index->record( $row );
 
-		$rows = $this->wpdb->inserted['wp_agent_governance_posts'];
+		$rows = $this->wpdb->inserted['wp_axle_agent_approvals_posts'];
 		$this->assertSame( array( 5, 6 ), array_column( $rows, 'post_id' ), 'A post deleted for good has no editor, so it is not indexed.' );
 		$this->assertSame( array( 31, 31 ), array_column( $rows, 'log_id' ) );
 		$this->assertSame( array( 'updated', 'created' ), array_column( $rows, 'action' ) );
@@ -194,13 +194,13 @@ final class PostChangesTest extends AgentTestCase {
 		$this->index->record( $this->call( array( array( 'post_id' => 5, 'action' => 'updated' ) ), array( 'decision' => 'denied' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$this->index->record( $this->call( array( array( 'post_id' => 5, 'action' => 'updated' ) ), array( 'decision' => 'held' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 
-		$this->assertArrayNotHasKey( 'wp_agent_governance_posts', $this->wpdb->inserted );
+		$this->assertArrayNotHasKey( 'wp_axle_agent_approvals_posts', $this->wpdb->inserted );
 	}
 
 	public function test_the_index_listens_to_the_log_and_to_session_rollbacks(): void {
-		Actions\expectAdded( 'agent_governance_call_logged' )->once();
-		Actions\expectAdded( 'agent_governance_session_rolled_back' )->once();
-		Actions\expectAdded( 'agent_governance_cleaned_up' )->once();
+		Actions\expectAdded( 'axle_agent_approvals_call_logged' )->once();
+		Actions\expectAdded( 'axle_agent_approvals_session_rolled_back' )->once();
+		Actions\expectAdded( 'axle_agent_approvals_cleaned_up' )->once();
 
 		$this->index->register();
 		$this->addToAssertionCount( 1 );
@@ -296,7 +296,7 @@ final class PostChangesTest extends AgentTestCase {
 		$row = $this->call( array( array( 'post_id' => 5, 'action' => 'updated', 'revision_id' => 41, 'status' => 'publish' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 
 		$refused = $this->rollback->undo_post( $row, 5 );
-		$this->assertSame( 'agent_governance_edited_since', $refused->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_edited_since', $refused->get_error_code() );
 		$this->assertSame( 409, $refused->get_error_data()['status'] );
 
 		$this->assertSame( 'restored', $this->rollback->undo_post( $row, 5, true )['action'] );
@@ -310,7 +310,7 @@ final class PostChangesTest extends AgentTestCase {
 
 		$error = $this->rollback->undo_post( $row, 5 );
 
-		$this->assertSame( 'agent_governance_forbidden', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_forbidden', $error->get_error_code() );
 		$this->assertStringNotContainsString( 'Agent title', $error->get_error_message() );
 	}
 
@@ -319,7 +319,7 @@ final class PostChangesTest extends AgentTestCase {
 
 		$error = $this->editor->undo_change( 5, 31, false, 1 );
 
-		$this->assertSame( 'agent_governance_changed_again', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_changed_again', $error->get_error_code() );
 	}
 
 	public function test_a_successful_undo_marks_the_index_and_fires_the_action(): void {
@@ -329,7 +329,7 @@ final class PostChangesTest extends AgentTestCase {
 		$this->wpdb->returns['get_row'][] = array( 'id' => 2, 'post_id' => 5, 'log_id' => 31, 'created' => gmdate( 'Y-m-d H:i:s', time() - 3600 ), 'action' => 'updated', 'undone' => null, 'undone_by' => 0 ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$this->wpdb->returns['get_row'][] = $this->call( array( array( 'post_id' => 5, 'action' => 'updated', 'revision_id' => 41, 'status' => 'publish' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$this->wpdb->returns['query'][]   = 1;
-		Actions\expectDone( 'agent_governance_change_undone' )->once()->with( 5, 31, 1, 'restored' );
+		Actions\expectDone( 'axle_agent_approvals_change_undone' )->once()->with( 5, 31, 1, 'restored' );
 
 		$result = $this->editor->undo_change( 5, 31, false, 1 );
 
@@ -341,13 +341,13 @@ final class PostChangesTest extends AgentTestCase {
 	public function test_the_undo_capability_filter_can_deny_it(): void {
 		Functions\when( 'apply_filters' )->alias(
 			static function ( $hook, $value ) {
-				return 'agent_governance_can_undo_change' === $hook ? false : $value;
+				return 'axle_agent_approvals_can_undo_change' === $hook ? false : $value;
 			}
 		);
 		$this->wpdb->returns['get_row'][] = array( 'id' => 2, 'post_id' => 5, 'log_id' => 31, 'created' => gmdate( 'Y-m-d H:i:s', time() - 3600 ), 'action' => 'updated', 'undone' => null, 'undone_by' => 0 ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$this->wpdb->returns['get_row'][] = $this->call( array( array( 'post_id' => 5, 'action' => 'updated', 'revision_id' => 41 ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 
-		$this->assertSame( 'agent_governance_forbidden', $this->editor->undo_change( 5, 31, false, 1 )->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_forbidden', $this->editor->undo_change( 5, 31, false, 1 )->get_error_code() );
 	}
 
 	/**
@@ -400,7 +400,7 @@ final class PostChangesTest extends AgentTestCase {
 		$this->wpdb->returns['get_results'][] = array( $this->held( 12, 6, 'Moves it to the trash.' ) );
 
 		$this->assertSame( array(), $this->editor->state( $this->posts[6], 2 )['requests'] );
-		$this->assertStringNotContainsString( 'agent_governance_requests', implode( ' ', $this->wpdb->queries ), 'The queue is not even looked at.' );
+		$this->assertStringNotContainsString( 'axle_agent_approvals_requests', implode( ' ', $this->wpdb->queries ), 'The queue is not even looked at.' );
 	}
 
 	public function test_a_request_that_expired_is_not_offered(): void {
@@ -416,7 +416,7 @@ final class PostChangesTest extends AgentTestCase {
 		$this->assertTrue( $this->editor->can_edit( 5 ) );
 		$this->user_id = 3;
 		$this->assertFalse( $this->editor->can_edit( 5 ), 'An approver who cannot edit the post gets a 403 and no data.' );
-		$this->assertSame( 'agent_governance_forbidden', $this->editor->panel_state( 5 )->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_forbidden', $this->editor->panel_state( 5 )->get_error_code() );
 		$this->user_id = 2;
 		$this->assertFalse( $this->editor->can_edit( 5 ) );
 		$this->assertTrue( $this->editor->can_edit( 6 ) );
@@ -427,9 +427,9 @@ final class PostChangesTest extends AgentTestCase {
 		$this->editor->register();
 
 		$this->assertFalse( has_action( 'rest_api_init' ), 'No REST route to reach from outside wp-admin.' );
-		$this->assertSame( 10, has_action( 'wp_ajax_agent_governance_editor_undo', array( $this->editor, 'ajax_undo' ) ) );
-		$this->assertSame( 10, has_action( 'wp_ajax_agent_governance_editor_decide', array( $this->editor, 'ajax_decide' ) ) );
-		$this->assertFalse( has_action( 'wp_ajax_nopriv_agent_governance_editor_decide' ), 'Never for signed-out visitors.' );
+		$this->assertSame( 10, has_action( 'wp_ajax_axle_agent_approvals_editor_undo', array( $this->editor, 'ajax_undo' ) ) );
+		$this->assertSame( 10, has_action( 'wp_ajax_axle_agent_approvals_editor_decide', array( $this->editor, 'ajax_decide' ) ) );
+		$this->assertFalse( has_action( 'wp_ajax_nopriv_axle_agent_approvals_editor_decide' ), 'Never for signed-out visitors.' );
 	}
 
 	public function test_deciding_in_the_editor_is_refused_to_an_agent(): void {
@@ -437,7 +437,7 @@ final class PostChangesTest extends AgentTestCase {
 
 		$result = $this->editor->decide( 12, 'approve' );
 
-		$this->assertSame( 'agent_governance_agent_cannot_decide', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_agent_cannot_decide', $result->get_error_code() );
 	}
 
 	public function test_deciding_in_the_editor_goes_through_the_same_object_check(): void {
@@ -446,7 +446,7 @@ final class PostChangesTest extends AgentTestCase {
 
 		$result = $this->editor->decide( 12, 'reject', 'No.' );
 
-		$this->assertSame( 'agent_governance_forbidden', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_forbidden', $result->get_error_code() );
 		$this->assertSame( array(), $this->wpdb->updated );
 	}
 
@@ -472,7 +472,7 @@ final class PostChangesTest extends AgentTestCase {
 
 		$refused = $this->editor->undo( 5, 0, false );
 
-		$this->assertSame( 'agent_governance_agent_cannot_decide', $refused->get_error_code(), 'An agent cannot undo.' );
+		$this->assertSame( 'axle_agent_approvals_agent_cannot_decide', $refused->get_error_code(), 'An agent cannot undo.' );
 		$this->assertSame( array(), $this->wpdb->updated );
 	}
 
@@ -488,7 +488,7 @@ final class PostChangesTest extends AgentTestCase {
 		$this->index->purge_old();
 
 		$this->assertStringContainsString( 'DELETE FROM', $this->wpdb->queries[0] );
-		$this->assertStringContainsString( 'agent_governance_posts', $this->wpdb->queries[0] );
+		$this->assertStringContainsString( 'axle_agent_approvals_posts', $this->wpdb->queries[0] );
 	}
 
 	public function test_upgrading_fills_the_object_of_requests_that_still_wait(): void {
@@ -497,7 +497,7 @@ final class PostChangesTest extends AgentTestCase {
 			array( 'id' => 13, 'dry_run' => '{"supported":false,"object":null}' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		);
 
-		$method = new \ReflectionMethod( \AryanX\Axle\AgentGovernance\Schema::class, 'backfill_objects' );
+		$method = new \ReflectionMethod( \AryanX\Axle\AgentApprovals\Schema::class, 'backfill_objects' );
 		$method->setAccessible( true );
 		$method->invoke( null );
 

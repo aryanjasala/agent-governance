@@ -2,12 +2,12 @@
 /**
  * Tests for redaction and size caps.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Redactor;
+use AryanX\Axle\AgentApprovals\Redactor;
 use Brain\Monkey\Filters;
 
 /**
@@ -51,7 +51,7 @@ final class RedactorTest extends AgentTestCase {
 	}
 
 	public function test_the_redact_keys_filter_adds_keys(): void {
-		Filters\expectApplied( 'agent_governance_redact_keys' )->once()->andReturnUsing(
+		Filters\expectApplied( 'axle_agent_approvals_redact_keys' )->once()->andReturnUsing(
 			static function ( array $keys ) {
 				$keys[] = 'Phone-Number';
 				return $keys;
@@ -68,7 +68,7 @@ final class RedactorTest extends AgentTestCase {
 	}
 
 	public function test_encode_cuts_big_payloads_to_a_marked_preview(): void {
-		Filters\expectApplied( 'agent_governance_payload_limit' )->once()->with( 16384, 'input' )->andReturn( 600 );
+		Filters\expectApplied( 'axle_agent_approvals_payload_limit' )->once()->with( 16384, 'input' )->andReturn( 600 );
 
 		$json = Redactor::encode( array( 'content' => str_repeat( 'a', 5000 ) ), 'input' );
 		$data = json_decode( $json, true );

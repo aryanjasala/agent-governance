@@ -2,10 +2,10 @@
 /**
  * Contract for classes that hook into WordPress.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 

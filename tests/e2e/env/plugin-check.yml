@@ -4,7 +4,7 @@
 services:
   wp:
     volumes:
-      - ../../../dist/agent-governance:/var/www/html/wp-content/plugins/agent-governance:ro
+      - ../../../dist/axle-agent-approvals:/var/www/html/wp-content/plugins/axle-agent-approvals:ro
   cli:
     volumes:
-      - ../../../dist/agent-governance:/var/www/html/wp-content/plugins/agent-governance:ro
+      - ../../../dist/axle-agent-approvals:/var/www/html/wp-content/plugins/axle-agent-approvals:ro

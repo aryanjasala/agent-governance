@@ -2,12 +2,12 @@
 /**
  * Tests for settings, rules and the pause.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Settings;
+use AryanX\Axle\AgentApprovals\Settings;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Mockery;
@@ -53,7 +53,7 @@ final class SettingsTest extends AgentTestCase {
 	}
 
 	public function test_update_saves_and_fires_settings_saved(): void {
-		Actions\expectDone( 'agent_governance_settings_saved' )->once()->with(
+		Actions\expectDone( 'axle_agent_approvals_settings_saved' )->once()->with(
 			Mockery::on(
 				static function ( $settings ) {
 					return 10 === $settings['rate_limit'];
@@ -68,13 +68,13 @@ final class SettingsTest extends AgentTestCase {
 
 		$this->settings->update( array( 'rate_limit' => 10 ) );
 
-		$this->assertSame( 10, $this->options['agent_governance_settings']['rate_limit'] );
+		$this->assertSame( 10, $this->options['axle_agent_approvals_settings']['rate_limit'] );
 		$this->assertSame( 10, $this->settings->get( 'rate_limit' ) );
 	}
 
 	public function test_pause_and_resume_fire_once(): void {
-		Actions\expectDone( 'agent_governance_paused' )->once()->with( 1 );
-		Actions\expectDone( 'agent_governance_resumed' )->once()->with( 1 );
+		Actions\expectDone( 'axle_agent_approvals_paused' )->once()->with( 1 );
+		Actions\expectDone( 'axle_agent_approvals_resumed' )->once()->with( 1 );
 
 		$this->assertTrue( $this->settings->pause( 1 ) );
 		$this->assertTrue( $this->settings->is_paused() );
@@ -87,7 +87,7 @@ final class SettingsTest extends AgentTestCase {
 	}
 
 	public function test_rules_are_added_and_deleted_and_fire_rules_saved(): void {
-		Actions\expectDone( 'agent_governance_rules_saved' )->twice();
+		Actions\expectDone( 'axle_agent_approvals_rules_saved' )->twice();
 
 		$rule = $this->settings->add_rule(
 			array(
@@ -144,27 +144,27 @@ final class SettingsTest extends AgentTestCase {
 	}
 
 	public function test_retention_days_filter_is_clamped(): void {
-		Filters\expectApplied( 'agent_governance_retention_days' )->once()->with( 30 )->andReturn( 0 );
+		Filters\expectApplied( 'axle_agent_approvals_retention_days' )->once()->with( 30 )->andReturn( 0 );
 
 		$this->assertSame( 1, $this->settings->retention_days() );
 	}
 
 	public function test_rate_limit_filter_is_clamped(): void {
-		Filters\expectApplied( 'agent_governance_rate_limit' )->once()->with( 60, 'app:x' )->andReturn( -1 );
+		Filters\expectApplied( 'axle_agent_approvals_rate_limit' )->once()->with( 60, 'app:x' )->andReturn( -1 );
 
 		$this->assertSame( 0, $this->settings->rate_limit( 'app:x' ) );
 	}
 
 	public function test_request_ttl_filter_is_clamped(): void {
-		Filters\expectApplied( 'agent_governance_request_ttl' )->once()->with( DAY_IN_SECONDS )->andReturn( 5 );
+		Filters\expectApplied( 'axle_agent_approvals_request_ttl' )->once()->with( DAY_IN_SECONDS )->andReturn( 5 );
 		$this->assertSame( MINUTE_IN_SECONDS, Settings::request_ttl() );
 
-		Filters\expectApplied( 'agent_governance_request_ttl' )->once()->andReturn( 3600 );
+		Filters\expectApplied( 'axle_agent_approvals_request_ttl' )->once()->andReturn( 3600 );
 		$this->assertSame( 3600, Settings::request_ttl() );
 	}
 
 	public function test_payload_limit_filter_gets_the_context(): void {
-		Filters\expectApplied( 'agent_governance_payload_limit' )->once()->with( 65536, 'dry_run' )->andReturn( 10 );
+		Filters\expectApplied( 'axle_agent_approvals_payload_limit' )->once()->with( 65536, 'dry_run' )->andReturn( 10 );
 
 		$this->assertSame( 512, Settings::payload_limit( 'dry_run' ) );
 		$this->assertSame( 16384, Settings::payload_limit( 'input' ) );

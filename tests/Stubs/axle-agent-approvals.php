@@ -1,9 +1,9 @@
 <?php
 /**
- * Test doubles for Agent Governance: an in-memory $wpdb, and the WordPress
+ * Test doubles for Axle Agent Approvals: an in-memory $wpdb, and the WordPress
  * classes the template stubs do not cover.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
 // phpcs:ignoreFile
@@ -16,13 +16,13 @@ foreach ( array(
 	'WEEK_IN_SECONDS'        => 604800,
 	'JSON_PRETTY_PRINT'      => 128,
 	'JSON_UNESCAPED_SLASHES' => 64,
-) as $agent_governance_name => $agent_governance_value ) {
-	defined( $agent_governance_name ) || define( $agent_governance_name, $agent_governance_value );
+) as $axle_agent_approvals_name => $axle_agent_approvals_value ) {
+	defined( $axle_agent_approvals_name ) || define( $axle_agent_approvals_name, $axle_agent_approvals_value );
 }
 
 // The main plugin file defines these; the tests do not load it.
-defined( 'AryanX\\Axle\\AgentGovernance\\PLUGIN_FILE' ) || define( 'AryanX\\Axle\\AgentGovernance\\PLUGIN_FILE', dirname( __DIR__, 2 ) . '/agent-governance.php' );
-defined( 'AryanX\\Axle\\AgentGovernance\\VERSION' ) || define( 'AryanX\\Axle\\AgentGovernance\\VERSION', '1.0.0' );
+defined( 'AryanX\\Axle\\AgentApprovals\\PLUGIN_FILE' ) || define( 'AryanX\\Axle\\AgentApprovals\\PLUGIN_FILE', dirname( __DIR__, 2 ) . '/axle-agent-approvals.php' );
+defined( 'AryanX\\Axle\\AgentApprovals\\VERSION' ) || define( 'AryanX\\Axle\\AgentApprovals\\VERSION', '1.0.0' );
 
 if ( ! class_exists( 'WP_Filter_Sentinel' ) ) {
 	/**
@@ -146,7 +146,7 @@ class Agg_Fake_Wpdb {
 	 * @return array[]
 	 */
 	public function rows( $name ) {
-		return $this->inserted[ $this->prefix . 'agent_governance_' . $name ] ?? array();
+		return $this->inserted[ $this->prefix . 'axle_agent_approvals_' . $name ] ?? array();
 	}
 }
 

@@ -2,14 +2,14 @@
 /**
  * Applies the policy to REST calls agents make outside the Abilities API.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Guards;
+namespace AryanX\Axle\AgentApprovals\Guards;
 
-use AryanX\Axle\AgentGovernance\Classifier;
-use AryanX\Axle\AgentGovernance\Gate;
-use AryanX\Axle\AgentGovernance\Service;
+use AryanX\Axle\AgentApprovals\Classifier;
+use AryanX\Axle\AgentApprovals\Gate;
+use AryanX\Axle\AgentApprovals\Service;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -73,7 +73,7 @@ final class RestGuard implements Service {
 		 * @param string[] $routes Route prefixes. Default the agent routes (the
 		 *                         MCP adapter), the Abilities API and /batch/v1.
 		 */
-		$routes = (array) apply_filters( 'agent_governance_passthrough_routes', array_merge( array_keys( Classifier::agent_routes() ), array( self::ABILITIES_ROUTE, '/batch/v1' ) ) );
+		$routes = (array) apply_filters( 'axle_agent_approvals_passthrough_routes', array_merge( array_keys( Classifier::agent_routes() ), array( self::ABILITIES_ROUTE, '/batch/v1' ) ) );
 
 		return array_values( array_filter( array_map( 'strval', $routes ) ) );
 	}
@@ -164,7 +164,7 @@ final class RestGuard implements Service {
 		}
 
 		$data = $response->get_data();
-		if ( ! is_array( $data ) || 'agent_governance_rate_limited' !== ( $data['code'] ?? '' ) || empty( $data['data']['retry_after'] ) ) {
+		if ( ! is_array( $data ) || 'axle_agent_approvals_rate_limited' !== ( $data['code'] ?? '' ) || empty( $data['data']['retry_after'] ) ) {
 			return $response;
 		}
 
@@ -185,7 +185,7 @@ final class RestGuard implements Service {
 		$method = strtoupper( (string) $request->get_method() );
 
 		if ( preg_match( '#^' . preg_quote( self::ABILITIES_ROUTE, '#' ) . 'abilities/(.+)/run$#', $route, $m ) ) {
-			$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( $m[1] ) : null;
+			$ability = AbilityGuard::find( $m[1] );
 			$meta    = $ability ? (array) $ability->get_meta() : array();
 
 			return array(

@@ -1,5 +1,5 @@
 {
-  "name": "agent-governance",
+  "name": "axle-agent-approvals",
   "private": true,
   "description": "Human approval, policies and an audit log for AI agents acting on WordPress.",
   "license": "GPL-2.0-or-later",

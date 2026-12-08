@@ -1,50 +1,50 @@
-/* Tools > Agent Governance. Layout only: components, tones and colours come from axle-ui.css. */
+/* Tools > Axle Agent Approvals. Layout only: components, tones and colours come from axle-ui.css. */
 
-.agent-governance-wrap .agent-governance-pause-form {
+.axle-agent-approvals-wrap .axle-agent-approvals-pause-form {
 	display: inline;
 }
 
-.agent-governance-wrap .agent-governance-pause-button {
+.axle-agent-approvals-wrap .axle-agent-approvals-pause-button {
 	cursor: pointer;
 }
 
-.agent-governance-paused {
+.axle-agent-approvals-paused {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px 12px;
 }
 
-.agent-governance-paused .agent-governance-pause-form {
+.axle-agent-approvals-paused .axle-agent-approvals-pause-form {
 	margin-inline-start: auto;
 }
 
-.agent-governance-tabs {
+.axle-agent-approvals-tabs {
 	margin-bottom: 16px;
 }
 
-.agent-governance-table td,
-.agent-governance-table th {
+.axle-agent-approvals-table td,
+.axle-agent-approvals-table th {
 	vertical-align: top;
 }
 
-.agent-governance-sub {
+.axle-agent-approvals-sub {
 	color: var(--axle-muted);
 	font-size: 12px;
 }
 
-.agent-governance-status-filter {
+.axle-agent-approvals-status-filter {
 	margin-bottom: 8px;
 }
 
-.agent-governance-filters {
+.axle-agent-approvals-filters {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px;
 	margin-bottom: 12px;
 }
 
-.agent-governance-columns {
+.axle-agent-approvals-columns {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 340px;
 	gap: 16px;
@@ -53,106 +53,106 @@
 
 @media (max-width: 1100px) {
 	/* One column, in the order a person needs: what it changes, the decision, then the facts and the raw input. */
-	.agent-governance-columns {
+	.axle-agent-approvals-columns {
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
 	}
 
-	.agent-governance-main,
-	.agent-governance-side {
+	.axle-agent-approvals-main,
+	.axle-agent-approvals-side {
 		display: contents;
 	}
 
-	.agent-governance-no-access {
+	.axle-agent-approvals-no-access {
 		order: 0;
 	}
 
-	.agent-governance-preview {
+	.axle-agent-approvals-preview {
 		order: 1;
 	}
 
-	.agent-governance-decide {
+	.axle-agent-approvals-decide {
 		order: 2;
 	}
 
-	.agent-governance-facts-card {
+	.axle-agent-approvals-facts-card {
 		order: 3;
 	}
 
-	.agent-governance-input {
+	.axle-agent-approvals-input {
 		order: 4;
 	}
 
-	.agent-governance-result {
+	.axle-agent-approvals-result {
 		order: 5;
 	}
 }
 
-.agent-governance-request-title {
+.axle-agent-approvals-request-title {
 	display: flex;
 	align-items: center;
 	gap: 10px;
 }
 
-.agent-governance-summary {
+.axle-agent-approvals-summary {
 	font-size: 14px;
 	font-weight: 500;
 }
 
-.agent-governance-summary--none {
+.axle-agent-approvals-summary--none {
 	color: var(--axle-muted);
 	font-weight: 400;
 }
 
-.agent-governance-field {
+.axle-agent-approvals-field {
 	margin: 0 0 14px;
 }
 
-.agent-governance-field__name {
+.axle-agent-approvals-field__name {
 	margin: 0 0 4px;
 	font-size: 13px;
 }
 
-.agent-governance-field__diff del,
-.agent-governance-field__diff ins {
+.axle-agent-approvals-field__diff del,
+.axle-agent-approvals-field__diff ins {
 	max-height: 260px;
 	overflow: auto;
 }
 
-.agent-governance-input__summary {
+.axle-agent-approvals-input__summary {
 	cursor: pointer;
 	margin: 0;
 }
 
-.agent-governance-input[open] .agent-governance-input__summary {
+.axle-agent-approvals-input[open] .axle-agent-approvals-input__summary {
 	margin-bottom: 8px;
 }
 
-.agent-governance-text-diff table.diff {
+.axle-agent-approvals-text-diff table.diff {
 	width: 100%;
 }
 
 /* Code, JSON and diffs read left to right in every language. */
-.agent-governance-json,
-.agent-governance-text-diff,
-.agent-governance-wrap code {
+.axle-agent-approvals-json,
+.axle-agent-approvals-text-diff,
+.axle-agent-approvals-wrap code {
 	direction: ltr;
 	text-align: left;
 	unicode-bidi: isolate;
 }
 
 /* Links in table text are underlined, not told apart by colour alone. */
-.agent-governance-table td a:not(.button):not(.row-title),
-.agent-governance-link {
+.axle-agent-approvals-table td a:not(.button):not(.row-title),
+.axle-agent-approvals-link {
 	text-decoration: underline;
 }
 
-.agent-governance-link {
+.axle-agent-approvals-link {
 	white-space: nowrap;
 }
 
-.agent-governance-json {
+.axle-agent-approvals-json {
 	max-height: 360px;
 	overflow: auto;
 	margin: 8px 0;
@@ -165,57 +165,57 @@
 	word-break: break-word;
 }
 
-.agent-governance-decide .agent-governance-reject {
+.axle-agent-approvals-decide .axle-agent-approvals-reject {
 	margin-top: 8px;
 	padding-top: 8px;
 	border-top: 1px solid var(--axle-border);
 }
 
-.agent-governance-plan-skip td {
+.axle-agent-approvals-plan-skip td {
 	color: var(--axle-muted);
 }
 
-.agent-governance-other li,
-.agent-governance-calls li {
+.axle-agent-approvals-other li,
+.axle-agent-approvals-calls li {
 	margin-bottom: 6px;
 }
 
-.agent-governance-calls .agent-governance-sub {
+.axle-agent-approvals-calls .axle-agent-approvals-sub {
 	display: block;
 }
 
-.agent-governance-rules td {
+.axle-agent-approvals-rules td {
 	vertical-align: middle;
 }
 
-.agent-governance-rules .regular-text {
+.axle-agent-approvals-rules .regular-text {
 	width: 100%;
 }
 
-.agent-governance-rule:has(input[name$="[remove]"]:checked) {
+.axle-agent-approvals-rule:has(input[name$="[remove]"]:checked) {
 	opacity: 0.45;
 }
 
-.agent-governance-known {
+.axle-agent-approvals-known {
 	margin: 8px 0 16px;
 }
 
-.agent-governance-known summary {
+.axle-agent-approvals-known summary {
 	cursor: pointer;
 }
 
 /* Small screens: each row becomes a card, each cell labelled, as core's list tables do. */
 @media screen and (max-width: 782px) {
-	.agent-governance-stack,
-	.agent-governance-stack tbody,
-	.agent-governance-stack tr,
-	.agent-governance-stack td {
+	.axle-agent-approvals-stack,
+	.axle-agent-approvals-stack tbody,
+	.axle-agent-approvals-stack tr,
+	.axle-agent-approvals-stack td {
 		display: block;
 		box-sizing: border-box;
 		width: 100%;
 	}
 
-	.agent-governance-stack thead {
+	.axle-agent-approvals-stack thead {
 		position: absolute;
 		overflow: hidden;
 		width: 1px;
@@ -224,16 +224,16 @@
 		white-space: nowrap;
 	}
 
-	.agent-governance-stack tr {
+	.axle-agent-approvals-stack tr {
 		padding: 8px 0;
 		border-bottom: 1px solid var(--axle-border);
 	}
 
-	.agent-governance-stack td {
+	.axle-agent-approvals-stack td {
 		padding: 4px 12px;
 	}
 
-	.agent-governance-stack td[data-colname]::before {
+	.axle-agent-approvals-stack td[data-colname]::before {
 		content: attr(data-colname);
 		display: block;
 		margin-bottom: 2px;
@@ -242,31 +242,31 @@
 		font-weight: 600;
 	}
 
-	.agent-governance-rules .regular-text,
-	.agent-governance-rules select {
+	.axle-agent-approvals-rules .regular-text,
+	.axle-agent-approvals-rules select {
 		width: 100%;
 		max-width: none;
 	}
 
-	.agent-governance-filters select,
-	.agent-governance-filters input[type="search"] {
+	.axle-agent-approvals-filters select,
+	.axle-agent-approvals-filters input[type="search"] {
 		flex: 1 1 100%;
 		max-width: none;
 	}
 }
 
-.agent-governance-side .axle-facts {
+.axle-agent-approvals-side .axle-facts {
 	grid-template-columns: minmax(6em, max-content) 1fr;
 	gap: 6px 16px;
 }
 
 /* The shared danger button text (#d63638) is 4.4:1 on core's grey button, under the 4.5:1 AA bar. Use the darker error text until axle-ui.css does. */
-.agent-governance-wrap .button.axle-button--danger {
+.axle-agent-approvals-wrap .button.axle-button--danger {
 	color: var(--axle-error-text);
 }
 
 /* Policies: a jump list to each card. */
-.agent-governance-jump {
+.axle-agent-approvals-jump {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
@@ -274,11 +274,11 @@
 	margin: 0 0 16px;
 }
 
-.agent-governance-jump__label {
+.axle-agent-approvals-jump__label {
 	font-weight: 600;
 }
 
-.agent-governance-jump__list {
+.axle-agent-approvals-jump__list {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px 16px;
@@ -287,6 +287,6 @@
 	list-style: none;
 }
 
-.agent-governance-policies .axle-card {
+.axle-agent-approvals-policies .axle-card {
 	scroll-margin-top: 48px;
 }

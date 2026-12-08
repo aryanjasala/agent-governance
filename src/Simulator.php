@@ -2,10 +2,10 @@
 /**
  * Replays the audit log against a policy.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -59,7 +59,7 @@ final class Simulator {
 		 * @param int $days Default 30, or the number asked for. 1 to 365. The log
 		 *                  only goes back as far as its retention setting.
 		 */
-		return max( 1, min( 365, (int) apply_filters( 'agent_governance_simulation_days', $requested > 0 ? $requested : 30 ) ) );
+		return max( 1, min( 365, (int) apply_filters( 'axle_agent_approvals_simulation_days', $requested > 0 ? $requested : 30 ) ) );
 	}
 
 	/**
@@ -73,7 +73,7 @@ final class Simulator {
 		 *
 		 * @param int $calls Default 20000. 100 to 200000.
 		 */
-		return max( 100, min( 200000, (int) apply_filters( 'agent_governance_simulation_max_calls', 20000 ) ) );
+		return max( 100, min( 200000, (int) apply_filters( 'axle_agent_approvals_simulation_max_calls', 20000 ) ) );
 	}
 
 	/**
@@ -87,7 +87,7 @@ final class Simulator {
 		 *
 		 * @param int $examples Default 3. 0 to 10.
 		 */
-		return max( 0, min( 10, (int) apply_filters( 'agent_governance_simulation_examples', 3 ) ) );
+		return max( 0, min( 10, (int) apply_filters( 'axle_agent_approvals_simulation_examples', 3 ) ) );
 	}
 
 	/**
@@ -101,7 +101,7 @@ final class Simulator {
 		 *
 		 * @param int $seconds Default 20. 1 to 120.
 		 */
-		return max( 1, min( 120, (int) apply_filters( 'agent_governance_simulation_seconds', 20 ) ) );
+		return max( 1, min( 120, (int) apply_filters( 'axle_agent_approvals_simulation_seconds', 20 ) ) );
 	}
 
 	/**
@@ -216,7 +216,7 @@ final class Simulator {
 		 * @param array $policies The policy sets that were compared.
 		 * @param int   $days     Days of history that were replayed.
 		 */
-		do_action( 'agent_governance_policy_simulated', $result, $policies, $days );
+		do_action( 'axle_agent_approvals_policy_simulated', $result, $policies, $days );
 
 		return $result;
 	}
@@ -474,35 +474,35 @@ final class Simulator {
 	public static function describe_change( string $from, string $to, int $count ): string {
 		if ( 'allow' === $from && 'require_approval' === $to ) {
 			/* translators: %d: number of calls. */
-			return sprintf( _n( '%d call that ran would have waited for approval.', '%d calls that ran would have waited for approval.', $count, 'agent-governance' ), $count );
+			return sprintf( _n( '%d call that ran would have waited for approval.', '%d calls that ran would have waited for approval.', $count, 'axle-agent-approvals' ), $count );
 		}
 		if ( 'allow' === $from && 'deny' === $to ) {
 			/* translators: %d: number of calls. */
-			return sprintf( _n( '%d call that ran would have been refused.', '%d calls that ran would have been refused.', $count, 'agent-governance' ), $count );
+			return sprintf( _n( '%d call that ran would have been refused.', '%d calls that ran would have been refused.', $count, 'axle-agent-approvals' ), $count );
 		}
 		if ( 'allow' === $from && 'rate_limit' === $to ) {
 			/* translators: %d: number of calls. */
-			return sprintf( _n( '%d call that ran would have been rate limited.', '%d calls that ran would have been rate limited.', $count, 'agent-governance' ), $count );
+			return sprintf( _n( '%d call that ran would have been rate limited.', '%d calls that ran would have been rate limited.', $count, 'axle-agent-approvals' ), $count );
 		}
 		if ( 'require_approval' === $from && 'allow' === $to ) {
 			/* translators: %d: number of calls. */
-			return sprintf( _n( '%d call that waited for approval would have run at once.', '%d calls that waited for approval would have run at once.', $count, 'agent-governance' ), $count );
+			return sprintf( _n( '%d call that waited for approval would have run at once.', '%d calls that waited for approval would have run at once.', $count, 'axle-agent-approvals' ), $count );
 		}
 		if ( 'require_approval' === $from && in_array( $to, array( 'deny', 'rate_limit' ), true ) ) {
 			/* translators: %d: number of calls. */
-			return sprintf( _n( '%d call that waited for approval would have been refused.', '%d calls that waited for approval would have been refused.', $count, 'agent-governance' ), $count );
+			return sprintf( _n( '%d call that waited for approval would have been refused.', '%d calls that waited for approval would have been refused.', $count, 'axle-agent-approvals' ), $count );
 		}
 		if ( in_array( $from, array( 'deny', 'rate_limit' ), true ) && 'allow' === $to ) {
 			/* translators: %d: number of calls. */
-			return sprintf( _n( '%d refused call would have run.', '%d refused calls would have run.', $count, 'agent-governance' ), $count );
+			return sprintf( _n( '%d refused call would have run.', '%d refused calls would have run.', $count, 'axle-agent-approvals' ), $count );
 		}
 		if ( in_array( $from, array( 'deny', 'rate_limit' ), true ) && 'require_approval' === $to ) {
 			/* translators: %d: number of calls. */
-			return sprintf( _n( '%d refused call would have waited for approval.', '%d refused calls would have waited for approval.', $count, 'agent-governance' ), $count );
+			return sprintf( _n( '%d refused call would have waited for approval.', '%d refused calls would have waited for approval.', $count, 'axle-agent-approvals' ), $count );
 		}
 
 		/* translators: 1: number of calls, 2: what happens to them today, 3: what would happen. */
-		return sprintf( _n( '%1$d call would change from %2$s to %3$s.', '%1$d calls would change from %2$s to %3$s.', $count, 'agent-governance' ), $count, self::outcome_label( $from ), self::outcome_label( $to ) );
+		return sprintf( _n( '%1$d call would change from %2$s to %3$s.', '%1$d calls would change from %2$s to %3$s.', $count, 'axle-agent-approvals' ), $count, self::outcome_label( $from ), self::outcome_label( $to ) );
 	}
 
 	/**
@@ -513,10 +513,10 @@ final class Simulator {
 	 */
 	public static function outcome_label( string $outcome ): string {
 		$labels = array(
-			'allow'            => __( 'Allowed', 'agent-governance' ),
-			'require_approval' => __( 'Held for approval', 'agent-governance' ),
-			'deny'             => __( 'Refused', 'agent-governance' ),
-			'rate_limit'       => __( 'Rate limited', 'agent-governance' ),
+			'allow'            => __( 'Allowed', 'axle-agent-approvals' ),
+			'require_approval' => __( 'Held for approval', 'axle-agent-approvals' ),
+			'deny'             => __( 'Refused', 'axle-agent-approvals' ),
+			'rate_limit'       => __( 'Rate limited', 'axle-agent-approvals' ),
 		);
 
 		return $labels[ $outcome ] ?? $outcome;

@@ -1,19 +1,19 @@
 <p align="center"><img src=".wordpress-org/icon-256x256.png" alt="" width="88"></p>
 
-<h1 align="center">Agent Governance</h1>
+<h1 align="center">Axle Agent Approvals</h1>
 
 <p align="center">
-  <a href="https://try.axlewp.com/agent-governance"><img src="https://img.shields.io/badge/Try%20in-WordPress%20Playground-3858e9?logo=wordpress&logoColor=white" alt="Try in WordPress Playground"></a>
-  <a href="https://github.com/aryanjasala/agent-governance/releases/latest"><img src="https://img.shields.io/github/v/release/aryanjasala/agent-governance?label=release&color=2271b1" alt="Latest release"></a>
+  <a href="https://try.axlewp.com/axle-agent-approvals"><img src="https://img.shields.io/badge/Try%20in-WordPress%20Playground-3858e9?logo=wordpress&logoColor=white" alt="Try in WordPress Playground"></a>
+  <a href="https://github.com/aryanjasala/axle-agent-approvals/releases/latest"><img src="https://img.shields.io/github/v/release/aryanjasala/axle-agent-approvals?label=release&color=2271b1" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/WordPress-6.9%2B-3858e9?logo=wordpress&logoColor=white" alt="WordPress 6.9+">
   <img src="https://img.shields.io/badge/PHP-7.4%2B-777bb4?logo=php&logoColor=white" alt="PHP 7.4+">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue" alt="License: GPL-2.0-or-later"></a>
   <br>
-  <a href="https://github.com/aryanjasala/agent-governance/actions/workflows/phpcs.yml"><img src="https://github.com/aryanjasala/agent-governance/actions/workflows/phpcs.yml/badge.svg" alt="PHPCS"></a>
-  <a href="https://github.com/aryanjasala/agent-governance/actions/workflows/phpstan.yml"><img src="https://github.com/aryanjasala/agent-governance/actions/workflows/phpstan.yml/badge.svg" alt="PHPStan"></a>
-  <a href="https://github.com/aryanjasala/agent-governance/actions/workflows/unit-tests.yml"><img src="https://github.com/aryanjasala/agent-governance/actions/workflows/unit-tests.yml/badge.svg" alt="Unit tests"></a>
-  <a href="https://github.com/aryanjasala/agent-governance/actions/workflows/e2e-tests.yml"><img src="https://github.com/aryanjasala/agent-governance/actions/workflows/e2e-tests.yml/badge.svg" alt="E2E tests"></a>
-  <a href="https://github.com/aryanjasala/agent-governance/actions/workflows/plugin-check.yml"><img src="https://github.com/aryanjasala/agent-governance/actions/workflows/plugin-check.yml/badge.svg" alt="Plugin Check"></a>
+  <a href="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/phpcs.yml"><img src="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/phpcs.yml/badge.svg" alt="PHPCS"></a>
+  <a href="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/phpstan.yml"><img src="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/phpstan.yml/badge.svg" alt="PHPStan"></a>
+  <a href="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/unit-tests.yml"><img src="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/unit-tests.yml/badge.svg" alt="Unit tests"></a>
+  <a href="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/e2e-tests.yml"><img src="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/e2e-tests.yml/badge.svg" alt="E2E tests"></a>
+  <a href="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/plugin-check.yml"><img src="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/plugin-check.yml/badge.svg" alt="Plugin Check"></a>
 </p>
 
 <p align="center">Hold risky AI agent actions until a person approves them, see exactly what they would change, and roll back an agent's session.</p>
@@ -24,7 +24,7 @@
 
 ---
 
-AI agents now work on WordPress through the Abilities API, the MCP adapter and application passwords. You can already limit which abilities an agent may call. What is missing is a person in the loop. Agent Governance holds risky agent calls until someone approves them, shows exactly what each one would change, logs every call, and rolls back what an agent did in a session.
+AI agents now work on WordPress through the Abilities API, the MCP adapter and application passwords. You can already limit which abilities an agent may call. What is missing is a person in the loop. Axle Agent Approvals holds risky agent calls until someone approves them, shows exactly what each one would change, logs every call, and rolls back what an agent did in a session.
 
 It governs agents and adds no way in: no abilities and no REST routes of its own. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the capability, or with WP-CLI on the server.
 
@@ -36,7 +36,7 @@ It governs agents and adds no way in: no abilities and no REST routes of its own
 - **Knows which calls are agents**: the MCP adapter (HTTP and `wp mcp-adapter serve`) and REST requests signed in with an application password, the Abilities REST API included. Each application password is its own agent. A person in wp-admin is never held, even when a screen runs abilities
 - **Approval queue**: risky calls get HTTP 202 and a request ID, and wait. If a person approves one, it runs then. Approvers find them under **Tools > AI Agents**
 - **Dry-run preview**: each field before and after, for posts, pages, terms, users, settings and plugins. Abilities add their own through a filter, and the rest show what the ability says it does
-- **Approve and run** as the user the agent signed in as, or **reject** with a reason the agent sees. Unanswered requests expire after a day. An agent can never approve or reject a request, and a REST call that would switch Agent Governance off always waits for a person
+- **Approve and run** as the user the agent signed in as, or **reject** with a reason the agent sees. Unanswered requests expire after a day. An agent can never approve or reject a request, and a REST call that would switch Axle Agent Approvals off always waits for a person
 - **Policies** per agent, user, role or for every agent, with `*` patterns on abilities and REST routes: allow, deny or hold for approval
 - **Rate limit** per agent with a `Retry-After` header, and a **Pause** button that refuses every agent write while reads keep working
 - **Audit log** of every call with the input (secrets removed), outcome and timing, grouped into **sessions**. Calls another plugin refused, such as Site Read-Only Mode during a freeze, are in it too
@@ -54,16 +54,16 @@ It governs agents and adds no way in: no abilities and no REST routes of its own
 
 ## Install
 
-1. Download `agent-governance.zip` from the [latest release](https://github.com/aryanjasala/agent-governance/releases/latest).
+1. Download `axle-agent-approvals.zip` from the [latest release](https://github.com/aryanjasala/axle-agent-approvals/releases/latest).
 2. In WordPress, go to **Plugins > Add New Plugin > Upload Plugin**, choose the zip and activate it.
 
 Or with WP-CLI:
 
 ```sh
-wp plugin install https://github.com/aryanjasala/agent-governance/releases/latest/download/agent-governance.zip --activate
+wp plugin install https://github.com/aryanjasala/axle-agent-approvals/releases/latest/download/axle-agent-approvals.zip --activate
 ```
 
-Needs WordPress 6.9+ and PHP 7.4+. To try it first, [try.axlewp.com/agent-governance](https://try.axlewp.com/agent-governance) opens a private WordPress in your browser with the latest release and some demo content. Nothing to install.
+Needs WordPress 6.9+ and PHP 7.4+. To try it first, [try.axlewp.com/axle-agent-approvals](https://try.axlewp.com/axle-agent-approvals) opens a private WordPress in your browser with the latest release and some demo content. Nothing to install.
 
 ## Quick look
 
@@ -71,16 +71,16 @@ An agent deletes a post with its application password. The call is held, and the
 
 ```sh
 curl -u maria:"abcd efgh ijkl mnop qrst uvwx" -X DELETE https://example.com/wp-json/wp/v2/posts/42
-# HTTP 202 {"code":"agent_governance_pending","data":{"status":202,"request_id":12, ...}}
+# HTTP 202 {"code":"axle_agent_approvals_pending","data":{"status":202,"request_id":12, ...}}
 ```
 
 Approve it from **Tools > AI Agents**, or from the command line:
 
 ```sh
-wp agent-governance pending
-wp agent-governance approve 12
-wp agent-governance add-rule "DELETE /wp/v2/users*" deny
-wp agent-governance rollback 6f0c2f8e-0a3e-4f53-9d1c-0d6a1f1c4b8a --dry-run
+wp axle-agent-approvals pending
+wp axle-agent-approvals approve 12
+wp axle-agent-approvals add-rule "DELETE /wp/v2/users*" deny
+wp axle-agent-approvals rollback 6f0c2f8e-0a3e-4f53-9d1c-0d6a1f1c4b8a --dry-run
 ```
 
 ## Screenshots
@@ -114,7 +114,7 @@ wp agent-governance rollback 6f0c2f8e-0a3e-4f53-9d1c-0d6a1f1c4b8a --dry-run
 ## Project structure
 
 ```
-agent-governance.php      plugin header and PSR-4 autoloader
+axle-agent-approvals.php      plugin header and PSR-4 autoloader
 src/
 ├── Plugin.php            creates the services
 ├── Requirements.php      the WordPress 6.9 check
@@ -141,7 +141,7 @@ src/
 ├── Privacy.php           export, erase and policy text
 ├── Admin/                Tools > AI Agents
 ├── Health/SiteHealth.php the Site Health check
-└── Cli/Command.php       wp agent-governance
+└── Cli/Command.php       wp axle-agent-approvals
 assets/                   admin.css, admin.js, editor.js, editor.css
 tests/
 ├── Unit/                 PHPUnit

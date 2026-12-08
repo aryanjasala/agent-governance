@@ -2,10 +2,10 @@
 /**
  * Approves, rejects, runs and expires held requests.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -84,7 +84,7 @@ final class Approvals {
 			),
 			Requests::PENDING
 		) ) {
-			return new \WP_Error( 'agent_governance_already_decided', __( 'Someone else decided this request first.', 'agent-governance' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'axle_agent_approvals_already_decided', __( 'Someone else decided this request first.', 'axle-agent-approvals' ), array( 'status' => 409 ) );
 		}
 
 		$request = array_merge(
@@ -102,7 +102,7 @@ final class Approvals {
 		 * @param array $request     The request row.
 		 * @param int   $approver_id Who approved it.
 		 */
-		do_action( 'agent_governance_request_approved', $request, $approver_id );
+		do_action( 'axle_agent_approvals_request_approved', $request, $approver_id );
 
 		$result = $this->execute( $request );
 		$status = self::failed( $result ) ? Requests::FAILED : Requests::EXECUTED;
@@ -124,7 +124,7 @@ final class Approvals {
 		 * @param array $request The request row, with status executed or failed and the result.
 		 * @param mixed $result  What the ability or REST route returned.
 		 */
-		do_action( 'agent_governance_request_executed', $request, $result );
+		do_action( 'axle_agent_approvals_request_executed', $request, $result );
 
 		return $request;
 	}
@@ -155,7 +155,7 @@ final class Approvals {
 			),
 			Requests::PENDING
 		) ) {
-			return new \WP_Error( 'agent_governance_already_decided', __( 'Someone else decided this request first.', 'agent-governance' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'axle_agent_approvals_already_decided', __( 'Someone else decided this request first.', 'axle-agent-approvals' ), array( 'status' => 409 ) );
 		}
 
 		$request = (array) $this->requests->get( $id );
@@ -167,7 +167,7 @@ final class Approvals {
 		 * @param int    $approver_id Who rejected it.
 		 * @param string $reason      Why.
 		 */
-		do_action( 'agent_governance_request_rejected', $request, $approver_id, $reason );
+		do_action( 'axle_agent_approvals_request_rejected', $request, $approver_id, $reason );
 
 		return $request;
 	}
@@ -222,7 +222,7 @@ final class Approvals {
 	public static function credential_error( array $request ): ?\WP_Error {
 		$user_id = (int) $request['user_id'];
 		if ( $user_id > 0 && ! get_userdata( $user_id ) ) {
-			return new \WP_Error( 'agent_governance_user_gone', __( 'The user this agent signed in as no longer exists, so the request cannot run.', 'agent-governance' ), array( 'status' => 410 ) );
+			return new \WP_Error( 'axle_agent_approvals_user_gone', __( 'The user this agent signed in as no longer exists, so the request cannot run.', 'axle-agent-approvals' ), array( 'status' => 410 ) );
 		}
 
 		$identity = (string) $request['identity'];
@@ -236,7 +236,7 @@ final class Approvals {
 			return null;
 		}
 
-		return new \WP_Error( 'agent_governance_credential_revoked', __( 'The application password this agent used was revoked, so the request cannot run. The agent has to ask again with a valid one.', 'agent-governance' ), array( 'status' => 410 ) );
+		return new \WP_Error( 'axle_agent_approvals_credential_revoked', __( 'The application password this agent used was revoked, so the request cannot run. The agent has to ask again with a valid one.', 'axle-agent-approvals' ), array( 'status' => 410 ) );
 	}
 
 	/**
@@ -265,7 +265,7 @@ final class Approvals {
 			 * @param array  $request The request row, as it was while pending.
 			 * @param string $reason  Why, when it was not just the waiting time. Empty otherwise.
 			 */
-			do_action( 'agent_governance_request_expired', $request, $reason );
+			do_action( 'axle_agent_approvals_request_expired', $request, $reason );
 		}
 
 		return $changed;
@@ -281,21 +281,21 @@ final class Approvals {
 	private function decidable( int $id, int $approver_id ) {
 		$request = $this->requests->get( $id );
 		if ( ! $request ) {
-			return new \WP_Error( 'agent_governance_not_found', __( 'No request with that ID.', 'agent-governance' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'axle_agent_approvals_not_found', __( 'No request with that ID.', 'axle-agent-approvals' ), array( 'status' => 404 ) );
 		}
 
 		// Having the approver capability is not enough: the person has to be able to change what the call touches.
 		if ( ! Review::can( $request, $approver_id ) ) {
-			return new \WP_Error( 'agent_governance_forbidden', __( 'This call touches something you are not allowed to change, so you cannot decide it.', 'agent-governance' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'axle_agent_approvals_forbidden', __( 'This call touches something you are not allowed to change, so you cannot decide it.', 'axle-agent-approvals' ), array( 'status' => 403 ) );
 		}
 
 		if ( Requests::is_overdue( $request ) ) {
 			$this->expire( $request );
-			return new \WP_Error( 'agent_governance_expired', __( 'This request waited too long and expired. The agent has to ask again.', 'agent-governance' ), array( 'status' => 410 ) );
+			return new \WP_Error( 'axle_agent_approvals_expired', __( 'This request waited too long and expired. The agent has to ask again.', 'axle-agent-approvals' ), array( 'status' => 410 ) );
 		}
 
 		if ( Requests::PENDING !== $request['status'] ) {
-			return new \WP_Error( 'agent_governance_already_decided', __( 'This request was already decided.', 'agent-governance' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'axle_agent_approvals_already_decided', __( 'This request was already decided.', 'axle-agent-approvals' ), array( 'status' => 409 ) );
 		}
 
 		return $request;
@@ -327,7 +327,7 @@ final class Approvals {
 				$result = $this->run_ability( (string) $request['target'], $input );
 			}
 		} catch ( \Throwable $error ) {
-			$result = new \WP_Error( 'agent_governance_exception', $error->getMessage() );
+			$result = new \WP_Error( 'axle_agent_approvals_exception', $error->getMessage() );
 		} finally {
 			$this->context->end_replay();
 			wp_set_current_user( $previous );
@@ -344,10 +344,10 @@ final class Approvals {
 	 * @return mixed
 	 */
 	private function run_ability( string $name, $input ) {
-		$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( $name ) : null;
+		$ability = Guards\AbilityGuard::find( $name );
 		if ( ! $ability ) {
 			/* translators: %s: ability name. */
-			return new \WP_Error( 'agent_governance_ability_missing', sprintf( __( 'The ability %s is not registered any more.', 'agent-governance' ), $name ) );
+			return new \WP_Error( 'axle_agent_approvals_ability_missing', sprintf( __( 'The ability %s is not registered any more.', 'axle-agent-approvals' ), $name ) );
 		}
 
 		return $ability->execute( $input );

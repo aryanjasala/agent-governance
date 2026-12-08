@@ -2,10 +2,10 @@
 /**
  * Small formatting helpers for the screens.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Admin;
+namespace AryanX\Axle\AgentApprovals\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -63,7 +63,7 @@ final class Display {
 	 * @return string Escaped HTML.
 	 */
 	public static function badge( string $value ): string {
-		return sprintf( '<span class="axle-badge axle-badge--%3$s agent-governance-badge agent-governance-badge--%1$s">%2$s</span>', esc_attr( sanitize_html_class( $value ) ), esc_html( self::outcome( $value ) ), esc_attr( self::tone( $value ) ) );
+		return sprintf( '<span class="axle-badge axle-badge--%3$s axle-agent-approvals-badge axle-agent-approvals-badge--%1$s">%2$s</span>', esc_attr( sanitize_html_class( $value ) ), esc_html( self::outcome( $value ) ), esc_attr( self::tone( $value ) ) );
 	}
 
 	/**
@@ -95,16 +95,16 @@ final class Display {
 	 */
 	public static function outcome( string $value ): string {
 		$labels = array(
-			'allowed'  => __( 'Allowed', 'agent-governance' ),
-			'denied'   => __( 'Denied', 'agent-governance' ),
-			'held'     => __( 'Held', 'agent-governance' ),
-			'executed' => __( 'Executed', 'agent-governance' ),
-			'failed'   => __( 'Failed', 'agent-governance' ),
-			'pending'  => __( 'Pending', 'agent-governance' ),
-			'approved' => __( 'Approved', 'agent-governance' ),
-			'rejected' => __( 'Rejected', 'agent-governance' ),
-			'expired'  => __( 'Expired', 'agent-governance' ),
-			'refused'  => __( 'Refused', 'agent-governance' ),
+			'allowed'  => __( 'Allowed', 'axle-agent-approvals' ),
+			'denied'   => __( 'Denied', 'axle-agent-approvals' ),
+			'held'     => __( 'Held', 'axle-agent-approvals' ),
+			'executed' => __( 'Executed', 'axle-agent-approvals' ),
+			'failed'   => __( 'Failed', 'axle-agent-approvals' ),
+			'pending'  => __( 'Pending', 'axle-agent-approvals' ),
+			'approved' => __( 'Approved', 'axle-agent-approvals' ),
+			'rejected' => __( 'Rejected', 'axle-agent-approvals' ),
+			'expired'  => __( 'Expired', 'axle-agent-approvals' ),
+			'refused'  => __( 'Refused', 'axle-agent-approvals' ),
 		);
 
 		return $labels[ $value ] ?? $value;
@@ -113,7 +113,7 @@ final class Display {
 	/**
 	 * How a call came in, in words.
 	 *
-	 * @param string $via Stored value: app-password, mcp, abilities-api (older entries), custom, or a label from agent_governance_agent_routes.
+	 * @param string $via Stored value: app-password, mcp, abilities-api (older entries), custom, or a label from axle_agent_approvals_agent_routes.
 	 * @return string
 	 */
 	public static function via( string $via ): string {
@@ -123,12 +123,12 @@ final class Display {
 		 * @param array<string, string> $labels Stored value => label.
 		 */
 		$labels = (array) apply_filters(
-			'agent_governance_via_labels',
+			'axle_agent_approvals_via_labels',
 			array(
-				'app-password'  => __( 'Application password', 'agent-governance' ),
-				'mcp'           => __( 'MCP', 'agent-governance' ),
-				'abilities-api' => __( 'Abilities API', 'agent-governance' ),
-				'custom'        => __( 'Custom code', 'agent-governance' ),
+				'app-password'  => __( 'Application password', 'axle-agent-approvals' ),
+				'mcp'           => __( 'MCP', 'axle-agent-approvals' ),
+				'abilities-api' => __( 'Abilities API', 'axle-agent-approvals' ),
+				'custom'        => __( 'Custom code', 'axle-agent-approvals' ),
 			)
 		);
 
@@ -168,21 +168,21 @@ final class Display {
 		 *                                      the list are shown as they are.
 		 */
 		$labels = (array) apply_filters(
-			'agent_governance_result_labels',
+			'axle_agent_approvals_result_labels',
 			array(
-				'ok'                            => __( 'OK', 'agent-governance' ),
-				'agent_governance_pending'      => __( 'Waiting for approval', 'agent-governance' ),
-				'agent_governance_denied'       => __( 'Refused by a rule', 'agent-governance' ),
-				'agent_governance_paused'       => __( 'Agent writes are paused', 'agent-governance' ),
-				'agent_governance_rate_limited' => __( 'Over the rate limit', 'agent-governance' ),
-				'agent_governance_exception'    => __( 'The call threw an error', 'agent-governance' ),
-				'axle_read_only_mode'           => __( 'Refused: the site is frozen', 'agent-governance' ),
-				'site_read_only_mode'           => __( 'Refused: the site is frozen', 'agent-governance' ),
-				'rest_forbidden'                => __( 'Not allowed', 'agent-governance' ),
-				'rest_no_route'                 => __( 'No such route', 'agent-governance' ),
-				'rest_invalid_param'            => __( 'Invalid input', 'agent-governance' ),
-				'ability_invalid_input'         => __( 'Invalid input', 'agent-governance' ),
-				'ability_invalid_permissions'   => __( 'Not allowed', 'agent-governance' ),
+				'ok'                                => __( 'OK', 'axle-agent-approvals' ),
+				'axle_agent_approvals_pending'      => __( 'Waiting for approval', 'axle-agent-approvals' ),
+				'axle_agent_approvals_denied'       => __( 'Refused by a rule', 'axle-agent-approvals' ),
+				'axle_agent_approvals_paused'       => __( 'Agent writes are paused', 'axle-agent-approvals' ),
+				'axle_agent_approvals_rate_limited' => __( 'Over the rate limit', 'axle-agent-approvals' ),
+				'axle_agent_approvals_exception'    => __( 'The call threw an error', 'axle-agent-approvals' ),
+				'axle_read_only_mode'               => __( 'Refused: the site is frozen', 'axle-agent-approvals' ),
+				'site_read_only_mode'               => __( 'Refused: the site is frozen', 'axle-agent-approvals' ),
+				'rest_forbidden'                    => __( 'Not allowed', 'axle-agent-approvals' ),
+				'rest_no_route'                     => __( 'No such route', 'axle-agent-approvals' ),
+				'rest_invalid_param'                => __( 'Invalid input', 'axle-agent-approvals' ),
+				'ability_invalid_input'             => __( 'Invalid input', 'axle-agent-approvals' ),
+				'ability_invalid_permissions'       => __( 'Not allowed', 'axle-agent-approvals' ),
 			)
 		);
 
@@ -193,7 +193,7 @@ final class Display {
 
 		if ( preg_match( '/^http_(\d{3})$/', $code, $m ) ) {
 			/* translators: %s: HTTP status code. */
-			return sprintf( __( 'HTTP %s', 'agent-governance' ), $m[1] );
+			return sprintf( __( 'HTTP %s', 'axle-agent-approvals' ), $m[1] );
 		}
 
 		return $code;
@@ -208,10 +208,10 @@ final class Display {
 	public static function json( ?string $json ): string {
 		$data = json_decode( (string) $json, true );
 		if ( null === $data && 'null' !== trim( (string) $json ) ) {
-			return '<pre class="agent-governance-json" dir="ltr">' . esc_html( (string) $json ) . '</pre>';
+			return '<pre class="axle-agent-approvals-json" dir="ltr">' . esc_html( (string) $json ) . '</pre>';
 		}
 
-		return '<pre class="agent-governance-json" dir="ltr">' . esc_html( (string) wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '</pre>';
+		return '<pre class="axle-agent-approvals-json" dir="ltr">' . esc_html( (string) wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '</pre>';
 	}
 
 	/**
@@ -223,7 +223,7 @@ final class Display {
 	public static function call( array $row ): string {
 		$method = (string) $row['method'];
 
-		return ( '' !== $method && 'rest' === $row['source'] ? '<span class="axle-badge axle-badge--neutral agent-governance-method">' . esc_html( $method ) . '</span> ' : '' ) . '<code dir="ltr">' . esc_html( (string) $row['target'] ) . '</code>';
+		return ( '' !== $method && 'rest' === $row['source'] ? '<span class="axle-badge axle-badge--neutral axle-agent-approvals-method">' . esc_html( $method ) . '</span> ' : '' ) . '<code dir="ltr">' . esc_html( (string) $row['target'] ) . '</code>';
 	}
 
 	/**
@@ -243,9 +243,9 @@ final class Display {
 	 */
 	public static function kind( string $kind ): string {
 		$labels = array(
-			'readonly'    => __( 'Read', 'agent-governance' ),
-			'write'       => __( 'Write', 'agent-governance' ),
-			'destructive' => __( 'Destructive', 'agent-governance' ),
+			'readonly'    => __( 'Read', 'axle-agent-approvals' ),
+			'write'       => __( 'Write', 'axle-agent-approvals' ),
+			'destructive' => __( 'Destructive', 'axle-agent-approvals' ),
 		);
 
 		return $labels[ $kind ] ?? $kind;
@@ -262,20 +262,20 @@ final class Display {
 		if ( 0 === strpos( $reason, 'rule:' ) ) {
 			$id = substr( $reason, 5 );
 			/* translators: %s: rule pattern, or its ID when the rule was removed. */
-			return sprintf( __( 'Rule %s', 'agent-governance' ), $patterns[ $id ] ?? $id );
+			return sprintf( __( 'Rule %s', 'axle-agent-approvals' ), $patterns[ $id ] ?? $id );
 		}
 
 		$labels = array(
-			'paused'              => __( 'Paused', 'agent-governance' ),
-			'self'                => __( 'Changes Agent Governance itself', 'agent-governance' ),
-			'rate_limit'          => __( 'Rate limit', 'agent-governance' ),
-			'default'             => __( 'Default', 'agent-governance' ),
-			'approved'            => __( 'Approved', 'agent-governance' ),
-			'filter'              => __( 'Custom code', 'agent-governance' ),
-			'refused'             => __( 'Another plugin', 'agent-governance' ),
+			'paused'              => __( 'Paused', 'axle-agent-approvals' ),
+			'self'                => __( 'Changes Axle Agent Approvals itself', 'axle-agent-approvals' ),
+			'rate_limit'          => __( 'Rate limit', 'axle-agent-approvals' ),
+			'default'             => __( 'Default', 'axle-agent-approvals' ),
+			'approved'            => __( 'Approved', 'axle-agent-approvals' ),
+			'filter'              => __( 'Custom code', 'axle-agent-approvals' ),
+			'refused'             => __( 'Another plugin', 'axle-agent-approvals' ),
 			// A refusal by another plugin stores its error code as the reason.
-			'axle_read_only_mode' => __( 'Axle Read-Only Mode freeze', 'agent-governance' ),
-			'site_read_only_mode' => __( 'Axle Read-Only Mode freeze', 'agent-governance' ),
+			'axle_read_only_mode' => __( 'Axle Read-Only Mode freeze', 'axle-agent-approvals' ),
+			'site_read_only_mode' => __( 'Axle Read-Only Mode freeze', 'axle-agent-approvals' ),
 		);
 
 		if ( isset( $labels[ $reason ] ) ) {

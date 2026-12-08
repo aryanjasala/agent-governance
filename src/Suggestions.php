@@ -2,10 +2,10 @@
 /**
  * Allow rules the approvals suggest.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -16,9 +16,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Suggestions {
 
-	public const TRANSIENT  = 'agent_governance_suggestions';
-	public const USER_META  = 'agent_governance_dismissed_suggestions';
-	public const STEPS_META = 'agent_governance_steps_dismissed';
+	public const TRANSIENT  = 'axle_agent_approvals_suggestions';
+	public const USER_META  = 'axle_agent_approvals_dismissed_suggestions';
+	public const STEPS_META = 'axle_agent_approvals_steps_dismissed';
 
 	/**
 	 * Settings.
@@ -66,7 +66,7 @@ final class Suggestions {
 		 *
 		 * @param int $times Default 5. 2 to 1000.
 		 */
-		return max( 2, min( 1000, (int) apply_filters( 'agent_governance_suggestion_threshold', 5 ) ) );
+		return max( 2, min( 1000, (int) apply_filters( 'axle_agent_approvals_suggestion_threshold', 5 ) ) );
 	}
 
 	/**
@@ -80,7 +80,7 @@ final class Suggestions {
 		 *
 		 * @param int $limit Default 3. 1 to 10.
 		 */
-		return max( 1, min( 10, (int) apply_filters( 'agent_governance_suggestions_limit', 3 ) ) );
+		return max( 1, min( 10, (int) apply_filters( 'axle_agent_approvals_suggestions_limit', 3 ) ) );
 	}
 
 	/**
@@ -200,7 +200,7 @@ final class Suggestions {
 		 *
 		 * @param array[] $suggestions Each with key, identity, agent, pattern, approved, rejected and rule (the rule it would add).
 		 */
-		$found = (array) apply_filters( 'agent_governance_suggestions', $found );
+		$found = (array) apply_filters( 'axle_agent_approvals_suggestions', $found );
 		$found = array_slice( array_values( array_filter( $found, 'is_array' ) ), 0, self::limit() + 20 );
 
 		$found = $this->with_results( $found );
@@ -308,7 +308,7 @@ final class Suggestions {
 		 * @param array $suggestion The suggestion: agent, pattern, approved and result.
 		 * @param int   $user_id    Who accepted it.
 		 */
-		do_action( 'agent_governance_suggestion_accepted', $rule, $suggestion, $user_id );
+		do_action( 'axle_agent_approvals_suggestion_accepted', $rule, $suggestion, $user_id );
 
 		return $rule;
 	}
@@ -330,7 +330,7 @@ final class Suggestions {
 		 * @param string $key     Suggestion key.
 		 * @param int    $user_id User.
 		 */
-		do_action( 'agent_governance_suggestion_dismissed', $key, $user_id );
+		do_action( 'axle_agent_approvals_suggestion_dismissed', $key, $user_id );
 	}
 
 	/**

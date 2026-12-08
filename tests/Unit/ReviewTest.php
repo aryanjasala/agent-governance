@@ -2,16 +2,16 @@
 /**
  * Tests for object-level checks on requests, suggestions and evidence.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Evidence;
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\Review;
-use AryanX\Axle\AgentGovernance\Simulator;
-use AryanX\Axle\AgentGovernance\Suggestions;
+use AryanX\Axle\AgentApprovals\Evidence;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\Review;
+use AryanX\Axle\AgentApprovals\Simulator;
+use AryanX\Axle\AgentApprovals\Suggestions;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 
@@ -193,7 +193,7 @@ final class ReviewTest extends AgentTestCase {
 	}
 
 	public function test_the_filter_has_the_last_word(): void {
-		\Brain\Monkey\Filters\expectApplied( 'agent_governance_can_review_request' )->once()->andReturn( false );
+		\Brain\Monkey\Filters\expectApplied( 'axle_agent_approvals_can_review_request' )->once()->andReturn( false );
 		$this->assertFalse( Review::can( $this->request_row(), 1 ) );
 	}
 
@@ -202,7 +202,7 @@ final class ReviewTest extends AgentTestCase {
 
 		$error = $this->approvals->approve( 7, 2 );
 
-		$this->assertSame( 'agent_governance_forbidden', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_forbidden', $error->get_error_code() );
 		$this->assertSame( array(), $this->wpdb->updated );
 	}
 
@@ -268,7 +268,7 @@ final class ReviewTest extends AgentTestCase {
 	}
 
 	public function test_accepting_puts_the_rule_first_and_fires_the_action(): void {
-		$this->options['agent_governance_rules'] = array(
+		$this->options['axle_agent_approvals_rules'] = array(
 			array(
 				'id'      => 'old1',
 				'scope'   => 'default',
@@ -278,7 +278,7 @@ final class ReviewTest extends AgentTestCase {
 		);
 		$this->build();
 		$suggestions = new Suggestions( $this->settings, $this->requests, new Simulator( $this->settings, $this->log ) );
-		Actions\expectDone( 'agent_governance_suggestion_accepted' )->once();
+		Actions\expectDone( 'axle_agent_approvals_suggestion_accepted' )->once();
 
 		$rule = $suggestions->accept(
 			array(
@@ -292,13 +292,13 @@ final class ReviewTest extends AgentTestCase {
 			1
 		);
 
-		$this->assertSame( 'my/save', $this->options['agent_governance_rules'][0]['pattern'] );
-		$this->assertSame( 'old1', $this->options['agent_governance_rules'][1]['id'] );
-		$this->assertSame( $rule['id'], $this->options['agent_governance_rules'][0]['id'] );
+		$this->assertSame( 'my/save', $this->options['axle_agent_approvals_rules'][0]['pattern'] );
+		$this->assertSame( 'old1', $this->options['axle_agent_approvals_rules'][1]['id'] );
+		$this->assertSame( $rule['id'], $this->options['axle_agent_approvals_rules'][0]['id'] );
 	}
 
 	public function test_the_suggestion_threshold_and_pattern(): void {
-		\Brain\Monkey\Filters\expectApplied( 'agent_governance_suggestion_threshold' )->once()->andReturn( 1 );
+		\Brain\Monkey\Filters\expectApplied( 'axle_agent_approvals_suggestion_threshold' )->once()->andReturn( 1 );
 		$this->assertSame( 2, Suggestions::threshold() );
 		$this->assertSame( 'my/save', Suggestions::pattern_for( 'ability', '', 'my/save' ) );
 		$this->assertSame( 'PUT /wp/v2/posts/*/meta/*', Suggestions::pattern_for( 'rest', 'put', '/wp/v2/posts/12/meta/4' ) );
@@ -320,7 +320,7 @@ final class ReviewTest extends AgentTestCase {
 				),
 			),
 		);
-		Actions\expectDone( 'agent_governance_evidence_exported' )->once();
+		Actions\expectDone( 'axle_agent_approvals_evidence_exported' )->once();
 
 		$evidence = new Evidence( $this->log, $this->requests );
 		$file     = $evidence->export( 's1' );

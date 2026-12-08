@@ -3,13 +3,13 @@
  * Agent changes, in the editor: what an agent did to this post, with Undo, and
  * requests held on it, with Approve and Reject.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
-use const AryanX\Axle\AgentGovernance\PLUGIN_FILE;
-use const AryanX\Axle\AgentGovernance\VERSION;
+use const AryanX\Axle\AgentApprovals\PLUGIN_FILE;
+use const AryanX\Axle\AgentApprovals\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,11 +27,11 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Editor implements Service {
 
-	public const HANDLE        = 'agent-governance-editor';
-	public const NONCE         = 'agent_governance_editor';
-	public const ACTION_STATE  = 'agent_governance_editor_state';
-	public const ACTION_UNDO   = 'agent_governance_editor_undo';
-	public const ACTION_DECIDE = 'agent_governance_editor_decide';
+	public const HANDLE        = 'axle-agent-approvals-editor';
+	public const NONCE         = 'axle_agent_approvals_editor';
+	public const ACTION_STATE  = 'axle_agent_approvals_editor_state';
+	public const ACTION_UNDO   = 'axle_agent_approvals_editor_undo';
+	public const ACTION_DECIDE = 'axle_agent_approvals_editor_decide';
 
 	/**
 	 * The index from posts to calls.
@@ -177,7 +177,7 @@ final class Editor implements Service {
 	 * @return \WP_Error
 	 */
 	private static function expired(): \WP_Error {
-		return new \WP_Error( 'agent_governance_bad_nonce', __( 'Your session has expired. Reload the editor and try again.', 'agent-governance' ), array( 'status' => 403 ) );
+		return new \WP_Error( 'axle_agent_approvals_bad_nonce', __( 'Your session has expired. Reload the editor and try again.', 'axle-agent-approvals' ), array( 'status' => 403 ) );
 	}
 
 	/**
@@ -196,7 +196,7 @@ final class Editor implements Service {
 	 * @return \WP_Error
 	 */
 	private static function forbidden(): \WP_Error {
-		return new \WP_Error( 'agent_governance_forbidden', __( 'You are not allowed to change this post.', 'agent-governance' ), array( 'status' => 403 ) );
+		return new \WP_Error( 'axle_agent_approvals_forbidden', __( 'You are not allowed to change this post.', 'axle-agent-approvals' ), array( 'status' => 403 ) );
 	}
 
 	/**
@@ -214,7 +214,7 @@ final class Editor implements Service {
 		 * @param bool     $show Default true.
 		 * @param \WP_Post $post The post.
 		 */
-		return (bool) apply_filters( 'agent_governance_editor_panel', true, $post );
+		return (bool) apply_filters( 'axle_agent_approvals_editor_panel', true, $post );
 	}
 
 	/**
@@ -228,10 +228,10 @@ final class Editor implements Service {
 
 		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/editor.css', PLUGIN_FILE ), array(), VERSION );
 		wp_enqueue_script( self::HANDLE, plugins_url( 'assets/editor.js', PLUGIN_FILE ), array( 'wp-plugins', 'wp-editor', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), VERSION, true );
-		wp_set_script_translations( self::HANDLE, 'agent-governance' );
+		wp_set_script_translations( self::HANDLE, 'axle-agent-approvals' );
 		wp_add_inline_script(
 			self::HANDLE,
-			'window.agentGovernanceEditor = ' . wp_json_encode(
+			'window.axleAgentApprovalsEditor = ' . wp_json_encode(
 				array(
 					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 					'nonce'   => wp_create_nonce( self::NONCE ),
@@ -365,7 +365,7 @@ final class Editor implements Service {
 		 * @param int  $post_id The post.
 		 * @param int  $user_id The person.
 		 */
-		return (bool) apply_filters( 'agent_governance_can_undo_change', user_can( $user_id, $cap, $post_id ), $post_id, $user_id );
+		return (bool) apply_filters( 'axle_agent_approvals_can_undo_change', user_can( $user_id, $cap, $post_id ), $post_id, $user_id );
 	}
 
 	/**
@@ -376,7 +376,7 @@ final class Editor implements Service {
 	 */
 	private function ago( int $timestamp ): string {
 		/* translators: %s: how long ago, such as "2 hours". */
-		return sprintf( __( '%s ago', 'agent-governance' ), human_time_diff( $timestamp, time() ) );
+		return sprintf( __( '%s ago', 'axle-agent-approvals' ), human_time_diff( $timestamp, time() ) );
 	}
 
 	/**
@@ -406,9 +406,9 @@ final class Editor implements Service {
 		}
 
 		$labels = array(
-			'post_title'   => __( 'Title', 'agent-governance' ),
-			'post_content' => __( 'Content', 'agent-governance' ),
-			'post_excerpt' => __( 'Excerpt', 'agent-governance' ),
+			'post_title'   => __( 'Title', 'axle-agent-approvals' ),
+			'post_content' => __( 'Content', 'axle-agent-approvals' ),
+			'post_excerpt' => __( 'Excerpt', 'axle-agent-approvals' ),
 		);
 		$fields = array();
 		foreach ( $labels as $key => $label ) {
@@ -425,7 +425,7 @@ final class Editor implements Service {
 		$status = (string) ( $change['status'] ?? '' );
 		if ( '' !== $status && $status !== $post->post_status ) {
 			$fields[] = array(
-				'field'  => __( 'Status', 'agent-governance' ),
+				'field'  => __( 'Status', 'axle-agent-approvals' ),
 				'before' => $status,
 				'after'  => (string) $post->post_status,
 			);
@@ -446,7 +446,7 @@ final class Editor implements Service {
 		 *
 		 * @param int $length Default 1500. 100 to 20000.
 		 */
-		$max = max( 100, min( 20000, (int) apply_filters( 'agent_governance_editor_clip', 1500 ) ) );
+		$max = max( 100, min( 20000, (int) apply_filters( 'axle_agent_approvals_editor_clip', 1500 ) ) );
 
 		return mb_strlen( $text ) > $max ? mb_substr( $text, 0, $max ) . "\u{2026}" : $text;
 	}
@@ -526,17 +526,17 @@ final class Editor implements Service {
 		$post  = get_post( $post_id );
 		$entry = $post ? $this->index->latest( $post_id ) : null;
 		if ( ! $post || ! $entry || ! empty( $entry['undone'] ) ) {
-			return new \WP_Error( 'agent_governance_nothing_to_undo', __( 'There is nothing to undo for this post.', 'agent-governance' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'axle_agent_approvals_nothing_to_undo', __( 'There is nothing to undo for this post.', 'axle-agent-approvals' ), array( 'status' => 404 ) );
 		}
 
 		// The person looked at one call. If another one changed the post meanwhile, they have to look again.
 		if ( $log_id > 0 && (int) $entry['log_id'] !== $log_id ) {
-			return new \WP_Error( 'agent_governance_changed_again', __( 'An agent changed this post again. Reload to see the latest change.', 'agent-governance' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'axle_agent_approvals_changed_again', __( 'An agent changed this post again. Reload to see the latest change.', 'axle-agent-approvals' ), array( 'status' => 409 ) );
 		}
 
 		$row = $this->log->get( (int) $entry['log_id'] );
 		if ( ! $row ) {
-			return new \WP_Error( 'agent_governance_nothing_to_undo', __( 'There is nothing to undo for this post.', 'agent-governance' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'axle_agent_approvals_nothing_to_undo', __( 'There is nothing to undo for this post.', 'axle-agent-approvals' ), array( 'status' => 404 ) );
 		}
 
 		$changes = json_decode( (string) $row['changes'], true );
@@ -549,7 +549,7 @@ final class Editor implements Service {
 
 		$can = $user_id < 1 || self::may_undo( $post_id, $user_id, $cap );
 		if ( ! $can ) {
-			return new \WP_Error( 'agent_governance_forbidden', __( 'You are not allowed to change this post.', 'agent-governance' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'axle_agent_approvals_forbidden', __( 'You are not allowed to change this post.', 'axle-agent-approvals' ), array( 'status' => 403 ) );
 		}
 
 		$result = $this->rollback->undo_post( $row, $post_id, $force );
@@ -567,7 +567,7 @@ final class Editor implements Service {
 		 * @param int    $user_id Who undid it, 0 for WP-CLI.
 		 * @param string $action  restored or trashed.
 		 */
-		do_action( 'agent_governance_change_undone', $post_id, (int) $row['id'], $user_id, (string) $result['action'] );
+		do_action( 'axle_agent_approvals_change_undone', $post_id, (int) $row['id'], $user_id, (string) $result['action'] );
 
 		return array(
 			'undone' => true,
@@ -589,10 +589,10 @@ final class Editor implements Service {
 			return self::machine();
 		}
 		if ( ! is_user_logged_in() || ! current_user_can( Notifier::capability() ) ) {
-			return new \WP_Error( 'agent_governance_forbidden', __( 'Sorry, you are not allowed to decide agent requests.', 'agent-governance' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'axle_agent_approvals_forbidden', __( 'Sorry, you are not allowed to decide agent requests.', 'axle-agent-approvals' ), array( 'status' => 403 ) );
 		}
 		if ( ! in_array( $decision, array( 'approve', 'reject' ), true ) ) {
-			return new \WP_Error( 'agent_governance_bad_decision', __( 'Choose approve or reject.', 'agent-governance' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'axle_agent_approvals_bad_decision', __( 'Choose approve or reject.', 'axle-agent-approvals' ), array( 'status' => 400 ) );
 		}
 
 		$user   = get_current_user_id();
@@ -617,6 +617,6 @@ final class Editor implements Service {
 	 * @return \WP_Error
 	 */
 	private static function machine(): \WP_Error {
-		return new \WP_Error( 'agent_governance_agent_cannot_decide', __( 'Only a person signed in to wp-admin can do this, not an agent through an application password or MCP.', 'agent-governance' ), array( 'status' => 403 ) );
+		return new \WP_Error( 'axle_agent_approvals_agent_cannot_decide', __( 'Only a person signed in to wp-admin can do this, not an agent through an application password or MCP.', 'axle-agent-approvals' ), array( 'status' => 403 ) );
 	}
 }

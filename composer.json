@@ -1,5 +1,5 @@
 {
-  "name": "aryanx/agent-governance",
+  "name": "aryanx/axle-agent-approvals",
   "description": "Human approval, policies and an audit log for AI agents acting on WordPress.",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
@@ -25,12 +25,12 @@
   },
   "autoload": {
     "psr-4": {
-      "AryanX\\Axle\\AgentGovernance\\": "src/"
+      "AryanX\\Axle\\AgentApprovals\\": "src/"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "AryanX\\Axle\\AgentGovernance\\Tests\\": "tests/"
+      "AryanX\\Axle\\AgentApprovals\\Tests\\": "tests/"
     }
   },
   "config": {

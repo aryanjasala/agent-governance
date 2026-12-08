@@ -2,12 +2,12 @@
 /**
  * Posts waiting requests to a webhook, as JSON or in Slack's format.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
-use AryanX\Axle\AgentGovernance\Admin\Page;
+use AryanX\Axle\AgentApprovals\Admin\Page;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Webhook {
 
-	public const STATUS_OPTION = 'agent_governance_webhook_status';
+	public const STATUS_OPTION = 'axle_agent_approvals_webhook_status';
 
 	/**
 	 * Settings.
@@ -52,7 +52,7 @@ final class Webhook {
 		 *
 		 * @param string $url Default the address saved on the Policies screen.
 		 */
-		return Settings::clean_webhook_url( apply_filters( 'agent_governance_webhook_url', (string) $this->settings->get( 'webhook_url' ) ) );
+		return Settings::clean_webhook_url( apply_filters( 'axle_agent_approvals_webhook_url', (string) $this->settings->get( 'webhook_url' ) ) );
 	}
 
 	/**
@@ -154,7 +154,7 @@ final class Webhook {
 		 * @param array[] $requests Request rows.
 		 * @param string  $kind     held or reminder.
 		 */
-		return (array) apply_filters( 'agent_governance_webhook_payload', $payload, $requests, $kind );
+		return (array) apply_filters( 'axle_agent_approvals_webhook_payload', $payload, $requests, $kind );
 	}
 
 	/**
@@ -169,9 +169,9 @@ final class Webhook {
 		$count = count( $items );
 		$title = 'held' === $kind
 			/* translators: 1: site name, 2: number of requests. */
-			? sprintf( _n( '[%1$s] %2$d agent request needs approval', '[%1$s] %2$d agent requests need approval', $count, 'agent-governance' ), $site, $count )
+			? sprintf( _n( '[%1$s] %2$d agent request needs approval', '[%1$s] %2$d agent requests need approval', $count, 'axle-agent-approvals' ), $site, $count )
 			/* translators: 1: site name, 2: number of requests. */
-			: sprintf( _n( '[%1$s] %2$d agent request expires soon', '[%1$s] %2$d agent requests expire soon', $count, 'agent-governance' ), $site, $count );
+			: sprintf( _n( '[%1$s] %2$d agent request expires soon', '[%1$s] %2$d agent requests expire soon', $count, 'axle-agent-approvals' ), $site, $count );
 
 		$blocks = array(
 			array(
@@ -194,7 +194,7 @@ final class Webhook {
 					$lines[] = sprintf( '- %1$s: %2$s -> %3$s', self::mrkdwn( $change['field'] ), self::mrkdwn( $change['before'] ), self::mrkdwn( $change['after'] ) );
 				}
 			}
-			$lines[] = '<' . $item['review_url'] . '|' . self::mrkdwn( __( 'Open in wp-admin', 'agent-governance' ) ) . '>';
+			$lines[] = '<' . $item['review_url'] . '|' . self::mrkdwn( __( 'Open in wp-admin', 'axle-agent-approvals' ) ) . '>';
 
 			$blocks[] = array(
 				'type' => 'section',
@@ -250,7 +250,7 @@ final class Webhook {
 		 * @param array  $args wp_remote_post() arguments.
 		 * @param string $kind held or reminder.
 		 */
-		$args = (array) apply_filters( 'agent_governance_webhook_args', $args, $kind );
+		$args = (array) apply_filters( 'axle_agent_approvals_webhook_args', $args, $kind );
 
 		$response = wp_safe_remote_post( $url, $args );
 		if ( is_wp_error( $response ) ) {
@@ -260,7 +260,7 @@ final class Webhook {
 			$code = (int) wp_remote_retrieve_response_code( $response );
 			$ok   = $code >= 200 && $code < 300;
 			/* translators: %d: HTTP status code. */
-			$message = $ok ? '' : sprintf( __( 'The receiver answered HTTP %d.', 'agent-governance' ), $code );
+			$message = $ok ? '' : sprintf( __( 'The receiver answered HTTP %d.', 'axle-agent-approvals' ), $code );
 		}
 
 		update_option(
@@ -281,7 +281,7 @@ final class Webhook {
 		 * @param array[] $requests Request rows.
 		 * @param string  $kind     held or reminder.
 		 */
-		do_action( 'agent_governance_webhook_sent', $ok, $requests, $kind );
+		do_action( 'axle_agent_approvals_webhook_sent', $ok, $requests, $kind );
 
 		return $ok;
 	}
@@ -296,17 +296,17 @@ final class Webhook {
 			'id'       => 0,
 			'created'  => gmdate( 'Y-m-d H:i:s' ),
 			'identity' => 'test',
-			'agent'    => __( 'Test message', 'agent-governance' ),
+			'agent'    => __( 'Test message', 'axle-agent-approvals' ),
 			'user_id'  => 0,
 			'source'   => 'ability',
-			'target'   => 'agent-governance/test',
+			'target'   => 'axle-agent-approvals/test',
 			'method'   => 'POST',
 			'kind'     => 'write',
 			'status'   => Requests::PENDING,
 			'dry_run'  => (string) wp_json_encode(
 				array(
 					'supported' => true,
-					'summary'   => __( 'This is a test. Nothing is waiting for approval.', 'agent-governance' ),
+					'summary'   => __( 'This is a test. Nothing is waiting for approval.', 'axle-agent-approvals' ),
 					'changes'   => array(),
 				)
 			),

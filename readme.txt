@@ -1,4 +1,4 @@
-=== Agent Governance ===
+=== Axle Agent Approvals ===
 Contributors: aryanjasala
 Tags: ai, mcp, approval, audit log, security
 Requires at least: 6.9
@@ -14,11 +14,11 @@ Hold risky AI agent actions until a person approves them, see what they would ch
 
 AI agents now work on WordPress sites through the Abilities API, the MCP adapter and application passwords. You can already limit which abilities an agent may call. What is missing is a person in the loop: a way to stop a risky call before it runs, see exactly what it would change, and undo what an agent did in a session.
 
-Agent Governance adds that. It governs agents: it only holds, refuses and records what they do. It adds no abilities, no REST routes and no other way into your site. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the right capability, or with WP-CLI on the server.
+Axle Agent Approvals adds that. It governs agents: it only holds, refuses and records what they do. It adds no abilities, no REST routes and no other way into your site. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the right capability, or with WP-CLI on the server.
 
 **Set it up from scratch:**
 
-1. Install and activate the plugin. Administrators get the approver capability (`agent_governance_approve`), and the plugin adds Tools > AI Agents.
+1. Install and activate the plugin. Administrators get the approver capability (`axle_agent_approvals_approve`), and the plugin adds Tools > AI Agents.
 2. Give each AI agent its own application password under Users > Profile > Application Passwords, or connect it through the MCP adapter plugin. Each application password counts as its own agent.
 3. Open Tools > AI Agents > Policies. By default, read-only calls run, writes run and are logged, and destructive calls wait for approval. Add rules for an agent, a user, a role or every agent, and use **Try this policy** to see what they would have done to past calls before you save them.
 4. Under **Notifications and webhook** on the same tab, choose whether approvers get an email and a count in the toolbar, and set a webhook address if you want a message in Slack or another tool. Both are optional.
@@ -43,7 +43,7 @@ Agent Governance adds that. It governs agents: it only holds, refuses and record
 * Approvers get an email and a webhook message if you set one, and see the call under Tools > AI Agents with a **dry-run preview**: each field before and after, for posts, pages, terms, users, settings and plugins. Abilities can add their own preview; the rest show what the ability says it does.
 * Approve runs the call as the user the agent signed in as. Reject sends the agent your reason. Requests nobody decides expire after a day.
 * An agent can never approve or reject a request, its own or another's. Deciding happens only in wp-admin, after a person signs in, or with WP-CLI.
-* An agent cannot switch the plugin off either: an agent's REST call that would deactivate, delete or update Agent Governance waits for a person. People signed in to wp-admin activate and deactivate plugins as usual; the plugin never holds them and never activates or deactivates any plugin by itself.
+* An agent cannot switch the plugin off either: an agent's REST call that would deactivate, delete or update Axle Agent Approvals waits for a person. People signed in to wp-admin activate and deactivate plugins as usual; the plugin never holds them and never activates or deactivates any plugin by itself.
 * An approved call runs as the user the agent signed in as, so a request made with an application password that was revoked since is refused and ends. If Axle Sessions reports a sign-in that was not the person's, or a sign-out everywhere, the requests their application passwords still hold expire.
 
 **Policies:**
@@ -72,12 +72,12 @@ Agent Governance adds that. It governs agents: it only holds, refuses and record
 **Approvers need the rights for what the call would do:**
 
 * An approved call runs as the agent's user, so the approver must have the capability for that action themselves: `install_plugins` to approve installing a plugin, `activate_plugins` to switch one on or off, `delete_plugins`, `manage_options` for settings, `create_users` and `promote_users` for users, `edit_post` or `delete_post` for that post, and so on.
-* A call the plugin does not know, such as another plugin's ability, needs `manage_options`, and its own permission check has to pass for the approver too. The `agent_governance_approval_caps` filter changes the list.
+* A call the plugin does not know, such as another plugin's ability, needs `manage_options`, and its own permission check has to pass for the approver too. The `axle_agent_approvals_approval_caps` filter changes the list.
 * A preview, input or result is hidden, and deciding is refused, when the approver lacks those rights. Rolling back a session leaves posts the person may not edit alone.
 
 **Evidence:**
 
-* Download a session as a JSON file with its calls, decisions, approvers and timings, signed by your site. `wp agent-governance verify-evidence` says whether it changed.
+* Download a session as a JSON file with its calls, decisions, approvers and timings, signed by your site. `wp axle-agent-approvals verify-evidence` says whether it changed.
 * Approvers see the number of waiting requests in the toolbar (also on phones), the menu and the browser tab title, which follows the queue without a reload. The number counts only the requests that person may open and decide, so one approver never learns about another's.
 
 **Approvals where people are:**
@@ -112,23 +112,23 @@ The log and the queue hold user IDs, IP addresses and what agents sent. Inputs a
 
 = WP-CLI =
 
-* `wp agent-governance pending`, `show <id>`, `approve <id>` and `reject <id> --reason=<reason>` work the approval queue.
-* `wp agent-governance log [--identity=<agent>] [--status=<status>]` lists agent calls.
-* `wp agent-governance pause` and `resume` stop and restart agent writes.
-* `wp agent-governance rollback <agent> [--since=<when>] [--dry-run]` rolls back what an agent changed.
-* `wp agent-governance post-changes <post_id>` shows the latest agent change to a post, and `undo-change <post_id> [--force]` undoes it for that post only.
-* `wp agent-governance simulate --policy=<file> --days=<n>` tries a draft policy on past calls. `evidence <session>` prints signed session evidence to standard output (redirect it to save it), and `verify-evidence <file>` checks it.
-* `wp agent-governance rules`, `add-rule`, `delete-rule`, `settings`, `sessions` and `cleanup` cover the rest.
+* `wp axle-agent-approvals pending`, `show <id>`, `approve <id>` and `reject <id> --reason=<reason>` work the approval queue.
+* `wp axle-agent-approvals log [--identity=<agent>] [--status=<status>]` lists agent calls.
+* `wp axle-agent-approvals pause` and `resume` stop and restart agent writes.
+* `wp axle-agent-approvals rollback <agent> [--since=<when>] [--dry-run]` rolls back what an agent changed.
+* `wp axle-agent-approvals post-changes <post_id>` shows the latest agent change to a post, and `undo-change <post_id> [--force]` undoes it for that post only.
+* `wp axle-agent-approvals simulate --policy=<file> --days=<n>` tries a draft policy on past calls. `evidence <session>` prints signed session evidence to standard output (redirect it to save it), and `verify-evidence <file>` checks it.
+* `wp axle-agent-approvals rules`, `add-rule`, `delete-rule`, `settings`, `sessions` and `cleanup` cover the rest.
 
 = For developers =
 
-Every default, limit, list and message has a filter, and every decision fires an action. The final decision for each call goes through `agent_governance_policy`, and abilities supply their dry-run preview through `agent_governance_dry_run`. The full list is in [the reference](https://github.com/aryanjasala/agent-governance/blob/main/docs/REFERENCE.md).
+Every default, limit, list and message has a filter, and every decision fires an action. The final decision for each call goes through `axle_agent_approvals_policy`, and abilities supply their dry-run preview through `axle_agent_approvals_dry_run`. The full list is in [the reference](https://github.com/aryanjasala/axle-agent-approvals/blob/main/docs/REFERENCE.md).
 
 == Frequently Asked Questions ==
 
 = What does the agent see when its call is held? =
 
-An error with the code `agent_governance_pending`, HTTP status 202, the request ID and a message that a person will review it and that it should not send the call again. Over MCP, where only the message gets through, the message has the request ID in it. If a person approves it, the call runs then.
+An error with the code `axle_agent_approvals_pending`, HTTP status 202, the request ID and a message that a person will review it and that it should not send the call again. Over MCP, where only the message gets through, the message has the request ID in it. If a person approves it, the call runs then.
 
 = Does approving run the call as me? =
 
@@ -140,7 +140,7 @@ Posts, pages and other post types: edits go back to the revision saved just befo
 
 = What counts as an agent call? =
 
-Calls through the MCP adapter, over HTTP or `wp mcp-adapter serve`, and REST requests signed in with an application password. A person signed in to wp-admin is not an agent, even when a screen calls the Abilities REST API with the login cookie, so their calls run straight away and are not logged. The `agent_governance_is_agent_request` filter changes that, for example for agents that sign in through a JWT or OAuth plugin.
+Calls through the MCP adapter, over HTTP or `wp mcp-adapter serve`, and REST requests signed in with an application password. A person signed in to wp-admin is not an agent, even when a screen calls the Abilities REST API with the login cookie, so their calls run straight away and are not logged. The `axle_agent_approvals_is_agent_request` filter changes that, for example for agents that sign in through a JWT or OAuth plugin.
 
 = Can I undo one post an agent changed, without rolling back the session? =
 
@@ -160,7 +160,7 @@ No. Calls from people signed in to wp-admin are not agent calls, so they pass st
 
 = What if the approver capability is removed from every role? =
 
-Approvals keep working. Administrators (anyone with `manage_options`) approve until a role has the `agent_governance_approve` capability again, Site Health flags it, and a notice on Tools > AI Agents gives it back to Administrator in one click. Deactivating the plugin takes the capability off every role, and activating gives it back.
+Approvals keep working. Administrators (anyone with `manage_options`) approve until a role has the `axle_agent_approvals_approve` capability again, Site Health flags it, and a notice on Tools > AI Agents gives it back to Administrator in one click. Deactivating the plugin takes the capability off every role, and activating gives it back.
 
 = Does the plugin add abilities or REST routes that agents can call? =
 
@@ -180,7 +180,7 @@ Approvers who could open what the call touches, for example the post it would tr
 
 = Does trying a policy change anything? =
 
-No. It decides each logged call again with the same function live calls use, under today's policies and under the draft, and shows the difference. It leaves out the pause and anything the `agent_governance_policy` filter decides in code.
+No. It decides each logged call again with the same function live calls use, under today's policies and under the draft, and shows the difference. It leaves out the pause and anything the `axle_agent_approvals_policy` filter decides in code.
 
 = Does it work on multisite? =
 

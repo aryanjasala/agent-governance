@@ -2,13 +2,13 @@
 /**
  * Tests for the log and request tables.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Log;
-use AryanX\Axle\AgentGovernance\Requests;
+use AryanX\Axle\AgentApprovals\Log;
+use AryanX\Axle\AgentApprovals\Requests;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Mockery;
@@ -34,7 +34,7 @@ final class StorageTest extends AgentTestCase {
 	}
 
 	public function test_the_session_gap_filter(): void {
-		Filters\expectApplied( 'agent_governance_session_gap' )->once()->with( 1800 )->andReturn( 300 );
+		Filters\expectApplied( 'axle_agent_approvals_session_gap' )->once()->with( 1800 )->andReturn( 300 );
 		$this->wpdb->returns['get_row'][] = array(
 			'session' => 'app:x@20261023T090000',
 			'created' => '2026-10-23 09:50:00',
@@ -54,7 +54,7 @@ final class StorageTest extends AgentTestCase {
 
 	public function test_add_remembers_the_session_and_fires_call_logged(): void {
 		$this->wpdb->returns['get_row'][] = null;
-		Actions\expectDone( 'agent_governance_call_logged' )->twice()->with( Mockery::type( 'array' ) );
+		Actions\expectDone( 'axle_agent_approvals_call_logged' )->twice()->with( Mockery::type( 'array' ) );
 
 		$this->log->add( array( 'identity' => 'app:x' ) );
 		$this->log->add( array( 'identity' => 'app:x' ) );
@@ -66,7 +66,7 @@ final class StorageTest extends AgentTestCase {
 
 	public function test_a_failed_insert_returns_zero(): void {
 		$this->wpdb->fail_insert = true;
-		Actions\expectDone( 'agent_governance_call_logged' )->never();
+		Actions\expectDone( 'axle_agent_approvals_call_logged' )->never();
 
 		$this->assertSame( 0, $this->log->add( array( 'session' => 's' ) ) );
 	}
@@ -132,12 +132,12 @@ final class StorageTest extends AgentTestCase {
 	}
 
 	public function test_requests_are_created_and_counted_with_a_cache(): void {
-		$this->cache['agent_governance:pending_count'] = 4;
+		$this->cache['axle_agent_approvals:pending_count'] = 4;
 
 		$this->assertSame( 1, $this->requests->create( array( 'target' => str_repeat( 'x', 300 ) ) ) );
 		$this->assertSame( 191, strlen( $this->wpdb->rows( 'requests' )[0]['target'] ) );
 		$this->assertSame( Requests::PENDING, $this->wpdb->rows( 'requests' )[0]['status'] );
-		$this->assertArrayNotHasKey( 'agent_governance:pending_count', $this->cache, 'A new request clears the count.' );
+		$this->assertArrayNotHasKey( 'axle_agent_approvals:pending_count', $this->cache, 'A new request clears the count.' );
 
 		$this->wpdb->returns['get_var'][] = 2;
 		$this->assertSame( 2, $this->requests->pending_count() );
@@ -149,7 +149,7 @@ final class StorageTest extends AgentTestCase {
 		$row = $this->request_row( array( 'created' => gmdate( 'Y-m-d H:i:s', time() - 7200 ) ) );
 		$this->assertFalse( Requests::is_overdue( $row ) );
 
-		Filters\expectApplied( 'agent_governance_request_ttl' )->andReturn( 3600 );
+		Filters\expectApplied( 'axle_agent_approvals_request_ttl' )->andReturn( 3600 );
 		$this->assertTrue( Requests::is_overdue( $row ) );
 		$this->assertFalse( Requests::is_overdue( array_merge( $row, array( 'status' => Requests::EXECUTED ) ) ) );
 	}

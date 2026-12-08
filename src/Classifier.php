@@ -2,10 +2,10 @@
 /**
  * Tells agent calls apart from people and decides which agent it is.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -52,7 +52,7 @@ final class Classifier {
 		 *                                      one: a person in wp-admin uses it too.
 		 */
 		$routes = (array) apply_filters(
-			'agent_governance_agent_routes',
+			'axle_agent_approvals_agent_routes',
 			array(
 				'/mcp/' => 'mcp',
 			)
@@ -148,7 +148,7 @@ final class Classifier {
 		 * @param array $signals  user_id, app_password (uuid, name, user_id or null),
 		 *                        route, method, mcp_session and mcp (an MCP tool call is running).
 		 */
-		if ( ! apply_filters( 'agent_governance_is_agent_request', '' !== $via, $signals ) ) {
+		if ( ! apply_filters( 'axle_agent_approvals_is_agent_request', '' !== $via, $signals ) ) {
 			return null;
 		}
 
@@ -170,9 +170,9 @@ final class Classifier {
 		 *
 		 * @param array $identity key (max 191 characters), label, user_id, via and
 		 *                        session (empty to group by time).
-		 * @param array $signals  The call's signals, as for agent_governance_is_agent_request.
+		 * @param array $signals  The call's signals, as for axle_agent_approvals_is_agent_request.
 		 */
-		$filtered = (array) apply_filters( 'agent_governance_identity', $identity, $signals );
+		$filtered = (array) apply_filters( 'axle_agent_approvals_identity', $identity, $signals );
 
 		if ( isset( $filtered['key'] ) && is_string( $filtered['key'] ) && '' !== trim( $filtered['key'] ) ) {
 			$identity = array(
@@ -215,7 +215,7 @@ final class Classifier {
 	 */
 	private static function user_label( int $user_id ): string {
 		if ( ! $user_id ) {
-			return __( 'Not signed in', 'agent-governance' );
+			return __( 'Not signed in', 'axle-agent-approvals' );
 		}
 
 		$user = get_userdata( $user_id );

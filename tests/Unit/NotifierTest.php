@@ -2,12 +2,12 @@
 /**
  * Tests for telling approvers.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Notifier;
+use AryanX\Axle\AgentApprovals\Notifier;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Mockery;
@@ -37,13 +37,13 @@ final class NotifierTest extends AgentTestCase {
 	}
 
 	public function test_the_approver_capability_filter(): void {
-		$this->assertSame( 'agent_governance_approve', Notifier::capability() );
+		$this->assertSame( 'axle_agent_approvals_approve', Notifier::capability() );
 
-		Filters\expectApplied( 'agent_governance_approver_capability' )->once()->andReturn( 'manage_options' );
+		Filters\expectApplied( 'axle_agent_approvals_approver_capability' )->once()->andReturn( 'manage_options' );
 		$this->assertSame( 'manage_options', Notifier::capability() );
 
-		Filters\expectApplied( 'agent_governance_approver_capability' )->once()->andReturn( '' );
-		$this->assertSame( 'agent_governance_approve', Notifier::capability(), 'An empty capability falls back.' );
+		Filters\expectApplied( 'axle_agent_approvals_approver_capability' )->once()->andReturn( '' );
+		$this->assertSame( 'axle_agent_approvals_approve', Notifier::capability(), 'An empty capability falls back.' );
 	}
 
 	public function test_recipients_are_the_approvers_once_each(): void {
@@ -51,7 +51,7 @@ final class NotifierTest extends AgentTestCase {
 	}
 
 	public function test_the_notify_recipients_filter(): void {
-		Filters\expectApplied( 'agent_governance_notify_recipients' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), 'held' )->andReturn( array( 'security@example.com', 'junk' ) );
+		Filters\expectApplied( 'axle_agent_approvals_notify_recipients' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), 'held' )->andReturn( array( 'security@example.com', 'junk' ) );
 
 		$this->assertSame( array( 'security@example.com' ), $this->notifier->recipients( $this->request_row() ) );
 	}
@@ -72,7 +72,7 @@ final class NotifierTest extends AgentTestCase {
 	}
 
 	public function test_the_notification_email_filter_changes_or_skips_it(): void {
-		Filters\expectApplied( 'agent_governance_notification_email' )->once()->andReturnUsing(
+		Filters\expectApplied( 'axle_agent_approvals_notification_email' )->once()->andReturnUsing(
 			static function ( $email ) {
 				$email['subject'] = 'Custom';
 				return $email;
@@ -82,7 +82,7 @@ final class NotifierTest extends AgentTestCase {
 		$this->assertTrue( $this->notifier->request_held( $this->request_row() ) );
 
 		unset( $this->options[ Notifier::LAST_OPTION ] );
-		Filters\expectApplied( 'agent_governance_notification_email' )->once()->andReturn( false );
+		Filters\expectApplied( 'axle_agent_approvals_notification_email' )->once()->andReturn( false );
 		$this->assertFalse( $this->notifier->request_held( $this->request_row() ) );
 	}
 
@@ -90,11 +90,11 @@ final class NotifierTest extends AgentTestCase {
 		Functions\expect( 'wp_mail' )->never();
 		Functions\when( 'wp_next_scheduled' )->justReturn( false );
 
-		$this->options['agent_governance_settings'] = array( 'email' => false );
+		$this->options['axle_agent_approvals_settings'] = array( 'email' => false );
 		$this->build();
 		$this->assertFalse( $this->notifier->request_held( $this->request_row() ) );
 
-		$this->options['agent_governance_settings'] = array();
+		$this->options['axle_agent_approvals_settings'] = array();
 		unset( $this->options[ Notifier::LAST_OPTION ] );
 		$this->build();
 		Functions\when( 'get_users' )->justReturn( array() );
@@ -137,12 +137,12 @@ final class NotifierTest extends AgentTestCase {
 		$this->notifier->admin_bar( $this->bar( $nodes ) );
 		$this->assertSame( array(), $nodes, 'Not for people who cannot approve.' );
 
-		$this->caps                       = array( 'agent_governance_approve' => true );
+		$this->caps                       = array( 'axle_agent_approvals_approve' => true );
 		$this->wpdb->returns['get_var'][] = 0;
 		$this->notifier->admin_bar( $this->bar( $nodes ) );
 		$this->assertSame( array(), $nodes, 'Not while nothing waits.' );
 
-		$this->options['agent_governance_settings'] = array( 'notice' => false );
+		$this->options['axle_agent_approvals_settings'] = array( 'notice' => false );
 		$this->build();
 		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 1 ) ) );
 		$this->notifier->admin_bar( $this->bar( $nodes ) );

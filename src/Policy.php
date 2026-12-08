@@ -2,12 +2,12 @@
 /**
  * Decides what happens to each agent call.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
-use const AryanX\Axle\AgentGovernance\PLUGIN_FILE;
+use const AryanX\Axle\AgentApprovals\PLUGIN_FILE;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  * the limit; a REST call that would deactivate, delete or update this plugin
  * waits for a person; then the first matching rule of the most specific
  * scope (agent, then user, then role, then every agent); then the default for
- * the kind of call. The agent_governance_policy filter has the last word,
+ * the kind of call. The axle_agent_approvals_policy filter has the last word,
  * except that it cannot let a write through while agents are paused.
  */
 final class Policy {
@@ -69,7 +69,7 @@ final class Policy {
 		 *                        destructive) and input.
 		 * @param array $identity The agent: key, label, user_id, via and session.
 		 */
-		$filtered = (array) apply_filters( 'agent_governance_policy', $decision, $call, $identity );
+		$filtered = (array) apply_filters( 'axle_agent_approvals_policy', $decision, $call, $identity );
 
 		if ( isset( $filtered['action'] ) && in_array( $filtered['action'], Settings::ACTIONS, true ) ) {
 			$decision = array(
@@ -273,7 +273,7 @@ final class Policy {
 		 * @param bool  $hold Default true.
 		 * @param array $call The call.
 		 */
-		return (bool) apply_filters( 'agent_governance_hold_self_changes', true, $call );
+		return (bool) apply_filters( 'axle_agent_approvals_hold_self_changes', true, $call );
 	}
 
 	/**

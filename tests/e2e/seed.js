@@ -6,10 +6,10 @@ const sql = ( query ) => wp( 'db', 'query', query );
 
 /** Empties the plugin's tables and settings. */
 function clearGovernance() {
-	sql( 'TRUNCATE TABLE wp_agent_governance_log' );
-	sql( 'TRUNCATE TABLE wp_agent_governance_requests' );
-	sql( 'TRUNCATE TABLE wp_agent_governance_posts' );
-	for ( const name of [ 'agent_governance_settings', 'agent_governance_rules' ] ) {
+	sql( 'TRUNCATE TABLE wp_axle_agent_approvals_log' );
+	sql( 'TRUNCATE TABLE wp_axle_agent_approvals_requests' );
+	sql( 'TRUNCATE TABLE wp_axle_agent_approvals_posts' );
+	for ( const name of [ 'axle_agent_approvals_settings', 'axle_agent_approvals_rules' ] ) {
 		try {
 			wp( 'option', 'delete', name );
 		} catch ( error ) {
@@ -20,7 +20,7 @@ function clearGovernance() {
 
 /** Application passwords need HTTPS unless the fixture allows them over plain HTTP. */
 function installFixture() {
-	wpEval( 'wp_mkdir_p( WPMU_PLUGIN_DIR ); copy( WP_PLUGIN_DIR . "/agent-governance/tests/e2e/fixtures/agent-governance-fixture.php", WPMU_PLUGIN_DIR . "/agent-governance-fixture.php" );' );
+	wpEval( 'wp_mkdir_p( WPMU_PLUGIN_DIR ); copy( WP_PLUGIN_DIR . "/axle-agent-approvals/tests/e2e/fixtures/axle-agent-approvals-fixture.php", WPMU_PLUGIN_DIR . "/axle-agent-approvals-fixture.php" );' );
 }
 
 /** Creates the editor the second agent signs in as. */
@@ -79,10 +79,10 @@ function createContent() {
 
 /** Rules for the Policies screen and the held requests. */
 function createRules( shopUuid ) {
-	wp( 'agent-governance', 'add-rule', 'POST|PUT /wp/v2/pages/*', 'require_approval', '--scope=role', '--subject=editor' );
-	wp( 'agent-governance', 'add-rule', '/wp/v2/users*', 'deny' );
-	wp( 'agent-governance', 'add-rule', 'core/*', 'allow', '--scope=agent', `--subject=${ shopUuid }` );
-	wp( 'agent-governance', 'settings', '--rate-limit=60' );
+	wp( 'axle-agent-approvals', 'add-rule', 'POST|PUT /wp/v2/pages/*', 'require_approval', '--scope=role', '--subject=editor' );
+	wp( 'axle-agent-approvals', 'add-rule', '/wp/v2/users*', 'deny' );
+	wp( 'axle-agent-approvals', 'add-rule', 'core/*', 'allow', '--scope=agent', `--subject=${ shopUuid }` );
+	wp( 'axle-agent-approvals', 'settings', '--rate-limit=60' );
 }
 
 /**
@@ -144,7 +144,7 @@ function unseedActivity() {
 		// None left.
 	}
 	clearGovernance();
-	wpEval( '@unlink( WPMU_PLUGIN_DIR . "/agent-governance-fixture.php" );' );
+	wpEval( '@unlink( WPMU_PLUGIN_DIR . "/axle-agent-approvals-fixture.php" );' );
 }
 
 module.exports = { clearGovernance, installFixture, createPeople, removePeople, agent, createContent, createRules, seedActivity, unseedActivity };

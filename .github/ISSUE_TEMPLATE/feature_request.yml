@@ -1,5 +1,5 @@
 name: Feature request
-description: An idea that would make Agent Governance more useful.
+description: An idea that would make Axle Agent Approvals more useful.
 labels: [enhancement]
 body:
   - type: textarea

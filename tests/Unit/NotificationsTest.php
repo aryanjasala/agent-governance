@@ -2,15 +2,15 @@
 /**
  * Tests for webhook delivery, bursts, reminders and per-user settings.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Notifier;
-use AryanX\Axle\AgentGovernance\Preferences;
-use AryanX\Axle\AgentGovernance\Settings;
-use AryanX\Axle\AgentGovernance\Webhook;
+use AryanX\Axle\AgentApprovals\Notifier;
+use AryanX\Axle\AgentApprovals\Preferences;
+use AryanX\Axle\AgentApprovals\Settings;
+use AryanX\Axle\AgentApprovals\Webhook;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
@@ -66,7 +66,7 @@ final class NotificationsTest extends AgentTestCase {
 	}
 
 	private function with_settings( array $settings ): void {
-		$this->options['agent_governance_settings'] = $settings;
+		$this->options['axle_agent_approvals_settings'] = $settings;
 		$this->build();
 	}
 
@@ -88,16 +88,16 @@ final class NotificationsTest extends AgentTestCase {
 	}
 
 	public function test_the_batch_window_and_reminder_lead_are_filtered_and_clamped(): void {
-		Filters\expectApplied( 'agent_governance_batch_window' )->once()->with( 300 )->andReturn( 999999 );
+		Filters\expectApplied( 'axle_agent_approvals_batch_window' )->once()->with( 300 )->andReturn( 999999 );
 		$this->assertSame( 3600, $this->settings->batch_window() );
 
-		Filters\expectApplied( 'agent_governance_reminder_lead' )->once()->with( 14400 )->andReturn( 90 * 3600 );
+		Filters\expectApplied( 'axle_agent_approvals_reminder_lead' )->once()->with( 14400 )->andReturn( 90 * 3600 );
 		$this->assertSame( 12 * 3600, $this->settings->reminder_lead(), 'Never more than half the waiting time.' );
 	}
 
 	public function test_a_held_request_goes_out_at_once_to_email_and_webhook(): void {
 		$this->with_settings( array( 'webhook_url' => 'https://hooks.example.com/x', 'webhook_by' => 1 ) );
-		Actions\expectDone( 'agent_governance_approvers_notified' )->once();
+		Actions\expectDone( 'axle_agent_approvals_approvers_notified' )->once();
 
 		$this->assertTrue( $this->notifier->request_held( $this->request_row() ) );
 
@@ -138,7 +138,7 @@ final class NotificationsTest extends AgentTestCase {
 
 	public function test_the_webhook_sends_no_details_for_what_its_owner_cannot_open(): void {
 		$this->with_settings( array( 'webhook_url' => 'https://hooks.example.com/x', 'webhook_by' => 2 ) );
-		Filters\expectApplied( 'agent_governance_can_review_request' )->atLeast()->once()->andReturn( false );
+		Filters\expectApplied( 'axle_agent_approvals_can_review_request' )->atLeast()->once()->andReturn( false );
 
 		$this->notifier->request_held( $this->request_row() );
 
@@ -157,7 +157,7 @@ final class NotificationsTest extends AgentTestCase {
 	}
 
 	public function test_people_who_cannot_open_the_object_are_not_emailed(): void {
-		Filters\expectApplied( 'agent_governance_can_review_request' )->twice()->andReturnUsing(
+		Filters\expectApplied( 'axle_agent_approvals_can_review_request' )->twice()->andReturnUsing(
 			static function ( $allowed, $request, $user_id ) {
 				return 1 === $user_id;
 			}
@@ -172,7 +172,7 @@ final class NotificationsTest extends AgentTestCase {
 	public function test_a_failed_webhook_is_recorded(): void {
 		$this->with_settings( array( 'webhook_url' => 'https://hooks.example.com/x' ) );
 		Functions\when( 'wp_safe_remote_post' )->justReturn( array( 'response' => array( 'code' => 404 ) ) );
-		Actions\expectDone( 'agent_governance_webhook_sent' )->once()->with( false, Mockery::type( 'array' ), 'held' );
+		Actions\expectDone( 'axle_agent_approvals_webhook_sent' )->once()->with( false, Mockery::type( 'array' ), 'held' );
 
 		$webhook = new Webhook( $this->settings );
 		$this->assertFalse( $webhook->send( array( $this->request_row() ), 'held' ) );
@@ -192,15 +192,15 @@ final class NotificationsTest extends AgentTestCase {
 
 	public function test_the_webhook_url_filter(): void {
 		$this->with_settings( array() );
-		Filters\expectApplied( 'agent_governance_webhook_url' )->once()->andReturn( 'https://from-constant.example.com/h' );
+		Filters\expectApplied( 'axle_agent_approvals_webhook_url' )->once()->andReturn( 'https://from-constant.example.com/h' );
 
 		$this->assertSame( 'https://from-constant.example.com/h', ( new Webhook( $this->settings ) )->url() );
 	}
 
 	public function test_the_webhook_payload_and_args_filters(): void {
 		$this->with_settings( array( 'webhook_url' => 'https://hooks.example.com/x' ) );
-		Filters\expectApplied( 'agent_governance_webhook_payload' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), 'held' )->andReturn( array( 'custom' => true ) );
-		Filters\expectApplied( 'agent_governance_webhook_args' )->once()->andReturnUsing(
+		Filters\expectApplied( 'axle_agent_approvals_webhook_payload' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), 'held' )->andReturn( array( 'custom' => true ) );
+		Filters\expectApplied( 'axle_agent_approvals_webhook_args' )->once()->andReturnUsing(
 			static function ( $args ) {
 				$args['headers']['X-Token'] = 'abc';
 				return $args;
@@ -221,7 +221,7 @@ final class NotificationsTest extends AgentTestCase {
 
 	public function test_a_burst_is_gathered_and_sent_as_one_message(): void {
 		$this->with_settings( array( 'webhook_url' => 'https://hooks.example.com/x', 'webhook_by' => 1 ) );
-		Actions\expectDone( 'agent_governance_notification_queued' )->twice();
+		Actions\expectDone( 'axle_agent_approvals_notification_queued' )->twice();
 
 		$this->assertTrue( $this->notifier->request_held( $this->request_row( array( 'id' => 7 ) ) ) );
 		$this->assertCount( 2, $this->mails );
@@ -267,7 +267,7 @@ final class NotificationsTest extends AgentTestCase {
 
 	public function test_a_reminder_goes_out_once_per_request(): void {
 		$old = $this->request_row( array( 'id' => 11, 'created' => gmdate( 'Y-m-d H:i:s', time() - 21 * 3600 ) ) );
-		Actions\expectDone( 'agent_governance_reminder_sent' )->once();
+		Actions\expectDone( 'axle_agent_approvals_reminder_sent' )->once();
 
 		$this->wpdb->returns['get_results'][] = array( $old );
 		$this->assertSame( 1, $this->notifier->remind() );
@@ -329,7 +329,7 @@ final class NotificationsTest extends AgentTestCase {
 	public function test_preferences_default_to_on_and_save(): void {
 		$this->assertSame( array( 'email' => true, 'reminder' => true, 'notice' => true ), Preferences::get( 1 ) );
 
-		Actions\expectDone( 'agent_governance_preferences_saved' )->once();
+		Actions\expectDone( 'axle_agent_approvals_preferences_saved' )->once();
 		$saved = Preferences::save( 1, array( 'reminder' => false, 'bogus' => true ) );
 
 		$this->assertSame( array( 'email' => true, 'reminder' => false, 'notice' => true ), $saved );
@@ -338,7 +338,7 @@ final class NotificationsTest extends AgentTestCase {
 	}
 
 	public function test_the_default_preferences_filter(): void {
-		Filters\expectApplied( 'agent_governance_default_preferences' )->once()->andReturn( array( 'email' => false ) );
+		Filters\expectApplied( 'axle_agent_approvals_default_preferences' )->once()->andReturn( array( 'email' => false ) );
 
 		$this->assertSame( array( 'email' => false, 'reminder' => true, 'notice' => true ), Preferences::get( 1 ) );
 	}
@@ -365,7 +365,7 @@ final class NotificationsTest extends AgentTestCase {
 		ob_start();
 		$preferences->render( (object) array( 'ID' => 1 ) );
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'name="agent_governance_notify[reminder]"', $html );
+		$this->assertStringContainsString( 'name="axle_agent_approvals_notify[reminder]"', $html );
 		$this->assertStringContainsString( 'sign in', $html );
 
 		ob_start();
@@ -382,15 +382,15 @@ final class NotificationsTest extends AgentTestCase {
 		$preferences = new Preferences();
 		$this->caps['edit_user'] = true;
 
-		$_POST = array( '_agent_governance_prefs' => 'bad', 'agent_governance_notify' => array( 'email' => '1' ) );
+		$_POST = array( '_axle_agent_approvals_prefs' => 'bad', 'axle_agent_approvals_notify' => array( 'email' => '1' ) );
 		$preferences->save_profile( 1 );
 		$this->assertSame( array(), $this->user_meta );
 
-		$_POST = array( '_agent_governance_prefs' => 'good', 'agent_governance_notify' => array( 'email' => '1' ) );
+		$_POST = array( '_axle_agent_approvals_prefs' => 'good', 'axle_agent_approvals_notify' => array( 'email' => '1' ) );
 		$preferences->save_profile( 1 );
 		$this->assertSame( array( 'email' => true, 'reminder' => false, 'notice' => false ), $this->user_meta[1][ Preferences::META ] );
 
-		$_POST = array( '_agent_governance_prefs' => 'good', 'agent_governance_notify' => array() );
+		$_POST = array( '_axle_agent_approvals_prefs' => 'good', 'axle_agent_approvals_notify' => array() );
 		$preferences->save_profile( 3 );
 		$this->assertArrayNotHasKey( 3, $this->user_meta, 'Not for another person.' );
 		$_POST = array();
@@ -398,12 +398,12 @@ final class NotificationsTest extends AgentTestCase {
 
 	public function test_the_heartbeat_carries_the_count_for_approvers_only(): void {
 		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 1 ) ), $this->request_row( array( 'id' => 2 ) ), $this->request_row( array( 'id' => 3 ) ), $this->request_row( array( 'id' => 4 ) ) );
-		$this->assertSame( 4, $this->notifier->heartbeat( array(), array( 'agent_governance' => 'pending' ) )['agent_governance_pending'] );
+		$this->assertSame( 4, $this->notifier->heartbeat( array(), array( 'axle_agent_approvals' => 'pending' ) )['axle_agent_approvals_pending'] );
 
-		$this->assertArrayNotHasKey( 'agent_governance_pending', $this->notifier->heartbeat( array(), array() ), 'Only when the queue screen asked.' );
+		$this->assertArrayNotHasKey( 'axle_agent_approvals_pending', $this->notifier->heartbeat( array(), array() ), 'Only when the queue screen asked.' );
 
 		$this->caps = array();
-		$this->assertArrayNotHasKey( 'agent_governance_pending', $this->notifier->heartbeat( array(), array( 'agent_governance' => 'pending' ) ) );
+		$this->assertArrayNotHasKey( 'axle_agent_approvals_pending', $this->notifier->heartbeat( array(), array( 'axle_agent_approvals' => 'pending' ) ) );
 	}
 
 	public function test_erasing_a_user_removes_their_settings(): void {
@@ -411,7 +411,7 @@ final class NotificationsTest extends AgentTestCase {
 		Functions\when( 'get_user_by' )->justReturn( (object) array( 'ID' => 2 ) );
 		$this->wpdb->returns['query'] = array( 0, 0, 0 );
 
-		( new \AryanX\Axle\AgentGovernance\Privacy( $this->settings, $this->log, $this->requests ) )->erase( 'ed@example.com' );
+		( new \AryanX\Axle\AgentApprovals\Privacy( $this->settings, $this->log, $this->requests ) )->erase( 'ed@example.com' );
 
 		$this->assertArrayNotHasKey( Preferences::META, $this->user_meta[2] ?? array() );
 	}

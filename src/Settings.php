@@ -2,10 +2,10 @@
 /**
  * Saved settings and policy rules.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Settings {
 
-	public const OPTION       = 'agent_governance_settings';
-	public const RULES_OPTION = 'agent_governance_rules';
+	public const OPTION       = 'axle_agent_approvals_settings';
+	public const RULES_OPTION = 'axle_agent_approvals_rules';
 
 	public const ALLOW            = 'allow';
 	public const DENY             = 'deny';
@@ -101,7 +101,7 @@ final class Settings {
 		 * @param array $settings New settings.
 		 * @param array $old      Previous settings.
 		 */
-		do_action( 'agent_governance_settings_saved', $settings, $old );
+		do_action( 'axle_agent_approvals_settings_saved', $settings, $old );
 
 		return $settings;
 	}
@@ -172,7 +172,7 @@ final class Settings {
 		 *
 		 * @param array $defaults Action per kind.
 		 */
-		$filtered = (array) apply_filters( 'agent_governance_default_rules', $saved );
+		$filtered = (array) apply_filters( 'axle_agent_approvals_default_rules', $saved );
 
 		foreach ( self::KINDS as $kind ) {
 			if ( isset( $filtered[ $kind ] ) && in_array( $filtered[ $kind ], self::ACTIONS, true ) ) {
@@ -196,7 +196,7 @@ final class Settings {
 		 * @param int    $limit    Calls per minute. Default from the setting, 60.
 		 * @param string $identity Agent identity, such as "app:<uuid>" or "user:3".
 		 */
-		return max( 0, min( 100000, (int) apply_filters( 'agent_governance_rate_limit', (int) $this->get( 'rate_limit' ), $identity ) ) );
+		return max( 0, min( 100000, (int) apply_filters( 'axle_agent_approvals_rate_limit', (int) $this->get( 'rate_limit' ), $identity ) ) );
 	}
 
 	/**
@@ -210,7 +210,7 @@ final class Settings {
 		 *
 		 * @param int $days Days, 1 to 3650. Default from the setting, 30.
 		 */
-		return max( 1, min( 3650, (int) apply_filters( 'agent_governance_retention_days', (int) $this->get( 'retention_days' ) ) ) );
+		return max( 1, min( 3650, (int) apply_filters( 'axle_agent_approvals_retention_days', (int) $this->get( 'retention_days' ) ) ) );
 	}
 
 	/**
@@ -224,7 +224,7 @@ final class Settings {
 		 *
 		 * @param int $seconds Default one day. 60 to 30 days.
 		 */
-		return max( MINUTE_IN_SECONDS, min( 30 * DAY_IN_SECONDS, (int) apply_filters( 'agent_governance_request_ttl', DAY_IN_SECONDS ) ) );
+		return max( MINUTE_IN_SECONDS, min( 30 * DAY_IN_SECONDS, (int) apply_filters( 'axle_agent_approvals_request_ttl', DAY_IN_SECONDS ) ) );
 	}
 
 	/**
@@ -242,7 +242,7 @@ final class Settings {
 		 *
 		 * @param int $seconds Default from the setting, 5 minutes. 0 to 1 hour, 0 sends each at once.
 		 */
-		return max( 0, min( HOUR_IN_SECONDS, (int) apply_filters( 'agent_governance_batch_window', (int) $this->get( 'batch_minutes' ) * MINUTE_IN_SECONDS ) ) );
+		return max( 0, min( HOUR_IN_SECONDS, (int) apply_filters( 'axle_agent_approvals_batch_window', (int) $this->get( 'batch_minutes' ) * MINUTE_IN_SECONDS ) ) );
 	}
 
 	/**
@@ -259,7 +259,7 @@ final class Settings {
 		 *
 		 * @param int $seconds Default from the setting, 4 hours. 0 turns reminders off.
 		 */
-		$lead = max( 0, min( 7 * DAY_IN_SECONDS, (int) apply_filters( 'agent_governance_reminder_lead', (int) $this->get( 'reminder_hours' ) * HOUR_IN_SECONDS ) ) );
+		$lead = max( 0, min( 7 * DAY_IN_SECONDS, (int) apply_filters( 'axle_agent_approvals_reminder_lead', (int) $this->get( 'reminder_hours' ) * HOUR_IN_SECONDS ) ) );
 
 		return min( $lead, (int) floor( self::request_ttl() / 2 ) );
 	}
@@ -281,7 +281,7 @@ final class Settings {
 		 * @param int    $bytes   Default 16384, or 65536 for a dry-run preview.
 		 * @param string $context input, result or dry_run.
 		 */
-		return max( 512, min( 4194304, (int) apply_filters( 'agent_governance_payload_limit', $default, $context ) ) );
+		return max( 512, min( 4194304, (int) apply_filters( 'axle_agent_approvals_payload_limit', $default, $context ) ) );
 	}
 
 	/**
@@ -317,7 +317,7 @@ final class Settings {
 		 *
 		 * @param int $user_id Who paused them, 0 for code or WP-CLI without a user.
 		 */
-		do_action( 'agent_governance_paused', $user_id );
+		do_action( 'axle_agent_approvals_paused', $user_id );
 
 		return true;
 	}
@@ -346,7 +346,7 @@ final class Settings {
 		 *
 		 * @param int $user_id Who resumed them, 0 for code or WP-CLI without a user.
 		 */
-		do_action( 'agent_governance_resumed', $user_id );
+		do_action( 'axle_agent_approvals_resumed', $user_id );
 
 		return true;
 	}
@@ -379,7 +379,7 @@ final class Settings {
 		 *
 		 * @param array[] $rules Saved rules.
 		 */
-		$rules = (array) apply_filters( 'agent_governance_rules', $this->rules() );
+		$rules = (array) apply_filters( 'axle_agent_approvals_rules', $this->rules() );
 
 		return array_values( array_filter( array_map( array( self::class, 'sanitize_rule' ), $rules ) ) );
 	}
@@ -408,7 +408,7 @@ final class Settings {
 		 * @param array[] $rules New rules.
 		 * @param array[] $old   Previous rules.
 		 */
-		do_action( 'agent_governance_rules_saved', $clean, $old );
+		do_action( 'axle_agent_approvals_rules_saved', $clean, $old );
 
 		return $clean;
 	}

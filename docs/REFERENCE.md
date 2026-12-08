@@ -1,6 +1,6 @@
 # Reference
 
-Agent Governance governs agents. It holds, refuses and logs the calls agents make through abilities and the REST API, and it adds no way in of its own: it registers no abilities and no REST routes. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the capability and a nonce, or with WP-CLI on the server.
+Axle Agent Approvals governs agents. It holds, refuses and logs the calls agents make through abilities and the REST API, and it adds no way in of its own: it registers no abilities and no REST routes. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the capability and a nonce, or with WP-CLI on the server.
 
 ## How a call becomes an agent call
 
@@ -9,10 +9,10 @@ A call counts as an agent's when it carries a sign of an agent:
 - it comes through the MCP adapter: its REST route (`/mcp/...`), or any MCP tool call, which covers `wp mcp-adapter serve` over STDIO
 - it is a REST request signed in with an application password, the Abilities REST API (`/wp-abilities/v1/...`) included
 
-A person in a browser, signed in with the login cookie and a REST nonce, is not an agent, even when a screen runs a destructive ability through the Abilities REST API. Everything else, such as a person saving a post in wp-admin or code calling an ability from PHP, passes straight through and is not logged. `agent_governance_is_agent_request` changes that, for example to hold cookie calls to the Abilities API as well:
+A person in a browser, signed in with the login cookie and a REST nonce, is not an agent, even when a screen runs a destructive ability through the Abilities REST API. Everything else, such as a person saving a post in wp-admin or code calling an ability from PHP, passes straight through and is not logged. `axle_agent_approvals_is_agent_request` changes that, for example to hold cookie calls to the Abilities API as well:
 
 ```php
-add_filter( 'agent_governance_is_agent_request', function ( $is_agent, array $signals ) {
+add_filter( 'axle_agent_approvals_is_agent_request', function ( $is_agent, array $signals ) {
 	return $is_agent || 0 === strpos( $signals['route'], '/wp-abilities/v1/' );
 }, 10, 2 );
 ```
@@ -31,13 +31,13 @@ The policy engine decides each call in this order:
 
 1. While agents are **paused**, every write is refused with HTTP 423.
 2. Over the **rate limit** (60 calls a minute per agent by default, refused calls not counted), HTTP 429 with a `Retry-After` header: the seconds until the oldest counted call leaves the one-minute window.
-3. A REST call that would deactivate, delete or update Agent Governance itself (`/wp/v2/plugins/agent-governance/agent-governance`) waits for approval, whatever the rules say, so an agent cannot switch off what governs it.
+3. A REST call that would deactivate, delete or update Axle Agent Approvals itself (`/wp/v2/plugins/axle-agent-approvals/axle-agent-approvals`) waits for approval, whatever the rules say, so an agent cannot switch off what governs it.
 4. The first matching **rule** of the most specific scope: the agent (application password), then its user, then its role, then every agent.
 5. The **default** for the kind of call.
 
-`agent_governance_policy` then has the last word on every call, except that it cannot let a write through while agents are paused.
+`axle_agent_approvals_policy` then has the last word on every call, except that it cannot let a write through while agents are paused.
 
-A call another plugin refuses before Agent Governance sees it, such as a write Site Read-Only Mode stops during a freeze, is still logged, as **refused** with the other plugin's error code. So is an allowed call that another plugin refuses from inside with one of the codes in `agent_governance_refusal_codes`.
+A call another plugin refuses before Axle Agent Approvals sees it, such as a write Site Read-Only Mode stops during a freeze, is still logged, as **refused** with the other plugin's error code. So is an allowed call that another plugin refuses from inside with one of the codes in `axle_agent_approvals_refusal_codes`.
 
 ### Rules
 
@@ -53,7 +53,7 @@ Patterns match the ability name or the REST route. `*` matches anything, slashes
 | `DELETE /wp/v2/*` | deletes through the core REST API |
 | `POST\|PUT /wp/v2/pages/*` | page edits |
 
-Rules are saved under **Tools > AI Agents > Policies** or with `wp agent-governance add-rule`, and can be added in code with `agent_governance_rules`.
+Rules are saved under **Tools > AI Agents > Policies** or with `wp axle-agent-approvals add-rule`, and can be added in code with `axle_agent_approvals_rules`.
 
 ### Abilities and REST routes
 
@@ -69,7 +69,7 @@ A held call is stored with its full input and a dry-run preview, and the agent g
 
 ```json
 {
-  "code": "agent_governance_pending",
+  "code": "axle_agent_approvals_pending",
   "message": "This call needs approval from a person before it runs. It was saved as request #12. ...",
   "data": { "status": 202, "request_id": 12 }
 }
@@ -77,9 +77,9 @@ A held call is stored with its full input and a dry-run preview, and the agent g
 
 Through MCP only the message gets through, so it names the request. The agent does not need to send the call again: if a person approves it, it runs then.
 
-Approvers (the `agent_governance_approve` capability, given to administrators on activation) get an email, a count in the toolbar and on the menu, and the request with its preview under **Tools > AI Agents**. See [Telling approvers](#telling-approvers).
+Approvers (the `axle_agent_approvals_approve` capability, given to administrators on activation) get an email, a count in the toolbar and on the menu, and the request with its preview under **Tools > AI Agents**. See [Telling approvers](#telling-approvers).
 
-A site is never left without an approver. If something takes `agent_governance_approve` off every role, such as a role clean-up tool, anyone with `manage_options` approves until a role has it again (`agent_governance_fallback_capability`). People who manage options see a notice on **Tools > AI Agents** with a **Give it back to Administrator** button, Site Health reports it as critical, and `wp agent-governance restore-capability` does the same from the command line.
+A site is never left without an approver. If something takes `axle_agent_approvals_approve` off every role, such as a role clean-up tool, anyone with `manage_options` approves until a role has it again (`axle_agent_approvals_fallback_capability`). People who manage options see a notice on **Tools > AI Agents** with a **Give it back to Administrator** button, Site Health reports it as critical, and `wp axle-agent-approvals restore-capability` does the same from the command line.
 
 - **Approve and run** runs the call right away as the user the agent signed in as: the current user is switched for the call and back after. Abilities run through the Abilities API again, so their checks still apply. REST calls are sent again with `rest_do_request()`. The request becomes `executed`, or `failed` with the error, and stores the result.
 - **Reject** stores your reason, which the agent sees.
@@ -101,10 +101,10 @@ The preview shows a summary and each field before and after, computed without sa
 
 Statuses and roles show by their names, such as "Published" and "Administrator".
 
-An ability without a preview of its own shows its label and what it says it does, such as `Runs "Reset to theme": Removes Site Editor changes to a template part.`, next to the input (`agent_governance_ability_preview`). Abilities supply a real preview through `agent_governance_dry_run`:
+An ability without a preview of its own shows its label and what it says it does, such as `Runs "Reset to theme": Removes Site Editor changes to a template part.`, next to the input (`axle_agent_approvals_ability_preview`). Abilities supply a real preview through `axle_agent_approvals_dry_run`:
 
 ```php
-add_filter( 'agent_governance_dry_run', function ( $preview, array $call ) {
+add_filter( 'axle_agent_approvals_dry_run', function ( $preview, array $call ) {
 	if ( 'my-shop/refund-order' !== $call['target'] ) {
 		return $preview;
 	}
@@ -124,7 +124,7 @@ When a call is held, approvers hear about it by email and, if you set one, by we
 
 - **Bursts.** The first request after a quiet spell goes out at once. Requests that arrive within the group time (5 minutes by default) of the last message wait and go out together as one email per approver and one webhook message. Requests decided in the meantime are left out. `0` sends each one at once.
 - **Reminders.** The hourly clean-up reminds approvers once about each request that expires within 4 hours. A request waits a day by default. The setting is in hours; `0` turns reminders off. A lead longer than half the waiting time counts as half of it.
-- **Per person.** On their own profile, each approver turns off the email, the reminder and the count in the toolbar. `wp agent-governance notify-user <user>` does the same. Agents cannot change them.
+- **Per person.** On their own profile, each approver turns off the email, the reminder and the count in the toolbar. `wp axle-agent-approvals notify-user <user>` does the same. Agents cannot change them.
 - **Who is told.** Only approvers who could open what the call touches, as in [Who may decide a request](#who-may-decide-a-request). The webhook has no person, so it shows details only for objects the user who saved it could open. For other requests it carries the request ID and the link. Nobody who is not an approver is told anything.
 - **Webhook.** Set the address on **Tools > AI Agents > Policies**, pick JSON or Slack, and use **Save and send a test**. The address must be `http` or `https`, and WordPress refuses private network addresses. The last result shows next to the field, and Site Health warns while the webhook fails. Email is not affected when it does.
 
@@ -135,14 +135,14 @@ The JSON body:
   "event": "requests_held",
   "site": "Example",
   "site_url": "https://example.com",
-  "queue": "https://example.com/wp-admin/tools.php?page=agent-governance&tab=requests",
+  "queue": "https://example.com/wp-admin/tools.php?page=axle-agent-approvals&tab=requests",
   "count": 1,
   "requests": [
     {
       "id": 12,
       "agent": "Shop assistant (maria)",
       "kind": "destructive",
-      "review_url": "https://example.com/wp-admin/tools.php?page=agent-governance&tab=requests&request=12",
+      "review_url": "https://example.com/wp-admin/tools.php?page=axle-agent-approvals&tab=requests&request=12",
       "expires_at": "2026-11-14T10:00:00+00:00",
       "method": "DELETE",
       "target": "/wp/v2/posts/42",
@@ -157,7 +157,7 @@ The JSON body:
 
 ## Sessions and rollback
 
-Calls of one agent with no gap longer than 30 minutes form a session (`agent_governance_session_gap`). MCP calls over HTTP are grouped by their MCP session instead. An approved call belongs to the session of the call it came from.
+Calls of one agent with no gap longer than 30 minutes form a session (`axle_agent_approvals_session_gap`). MCP calls over HTTP are grouped by their MCP session instead. An approved call belongs to the session of the call it came from.
 
 While an agent call runs, every post it changes is recorded against the call:
 
@@ -178,111 +178,111 @@ Open a post in the block editor after an agent changed it, and the Document side
 - **Unsaved edits**: the buttons wait until you saved, since the next save would otherwise bring the agent's version back.
 - **A held request on this post**: approvers see what it would change, with **Approve** (confirmed in place) and **Reject** (with a reason the agent sees). Approving changes the post, so the panel asks you to reload the editor afterwards.
 
-Who sees what is decided by the server for each post. The panel talks to three wp-admin actions (`admin-ajax.php` with `agent_governance_editor_state`, `agent_governance_editor_undo` and `agent_governance_editor_decide`), which need the login cookie and the panel's nonce. They answer 403, with no data, for a person who cannot edit the post, so the panel never shows a change or a held request on an object its viewer cannot edit. Held requests need the approver capability too, and only those the person may review (`edit_post` of the object) are listed. Undo needs `edit_post`, or `delete_post` for a post the agent created, and `agent_governance_can_undo_change` changes that. Application passwords and MCP can never undo or decide.
+Who sees what is decided by the server for each post. The panel talks to three wp-admin actions (`admin-ajax.php` with `axle_agent_approvals_editor_state`, `axle_agent_approvals_editor_undo` and `axle_agent_approvals_editor_decide`), which need the login cookie and the panel's nonce. They answer 403, with no data, for a person who cannot edit the post, so the panel never shows a change or a held request on an object its viewer cannot edit. Held requests need the approver capability too, and only those the person may review (`edit_post` of the object) are listed. Undo needs `edit_post`, or `delete_post` for a post the agent created, and `axle_agent_approvals_can_undo_change` changes that. Application passwords and MCP can never undo or decide.
 
-The index behind it is the `{prefix}agent_governance_posts` table, written when a call is logged, so a post finds its calls without reading the whole log.
+The index behind it is the `{prefix}axle_agent_approvals_posts` table, written when a call is logged, so a post finds its calls without reading the whole log.
 
 ### Waiting counts
 
-The toolbar item, the menu bubble, the tab title and the Requests tab count only the waiting requests the signed-in person may open and decide. An approver who cannot edit a draft does not count the request that touches it, and sees no title for it. The count is cached per person until a request changes, over the newest 500 waiting requests (`agent_governance_count_scan_limit`). WP-CLI, which has no signed-in person, shows the whole queue.
+The toolbar item, the menu bubble, the tab title and the Requests tab count only the waiting requests the signed-in person may open and decide. An approver who cannot edit a draft does not count the request that touches it, and sees no title for it. The count is cached per person until a request changes, over the newest 500 waiting requests (`axle_agent_approvals_count_scan_limit`). WP-CLI, which has no signed-in person, shows the whole queue.
 
 ### Revoked credentials
 
-An approved call runs as the user the agent signed in as, so it is refused, and the request expires, when the application password it was made with was revoked meanwhile, or the user is gone. The check runs when you approve, and again right before the call runs. Rejecting is always possible. If Axle Sessions is active, a report of a sign-in that was not theirs (`axle_sessions_not_me_reported`), or a sign-out everywhere (`axle_sessions_user_signed_out_everywhere`), expires the waiting requests that person's application passwords made, since their credentials may be in other hands. `agent_governance_expire_on_session_report` turns that off.
+An approved call runs as the user the agent signed in as, so it is refused, and the request expires, when the application password it was made with was revoked meanwhile, or the user is gone. The check runs when you approve, and again right before the call runs. Rejecting is always possible. If Axle Sessions is active, a report of a sign-in that was not theirs (`axle_sessions_not_me_reported`), or a sign-out everywhere (`axle_sessions_user_signed_out_everywhere`), expires the waiting requests that person's application passwords made, since their credentials may be in other hands. `axle_agent_approvals_expire_on_session_report` turns that off.
 
 ## Hooks
 
 | Hook | Type | Use |
 | --- | --- | --- |
-| `agent_governance_is_agent_request` | filter | `( bool $is_agent, array $signals )`. Whether a call is an agent's. `$signals`: `user_id`, `app_password` (`uuid`, `name`, `user_id`, or null), `route`, `method`, `mcp_session`, `mcp` |
-| `agent_governance_identity` | filter | `( array $identity, array $signals )`. `key` (max 191 characters), `label`, `user_id`, `via`, `session`. A result without a key is ignored |
-| `agent_governance_agent_routes` | filter | `( array $routes )`. REST route prefix => label of the routes that make a call an agent call, whoever signs in. Default `/mcp/` |
-| `agent_governance_policy` | filter | `( array $decision, array $call, array $identity )`. The final decision: `action` (`allow`, `deny`, `require_approval`), `reason`, `rule`. Invalid actions are ignored, and a pause still refuses writes |
-| `agent_governance_default_rules` | filter | `( array $defaults )`. Action per kind: `readonly`, `write`, `destructive`. Invalid values keep the setting |
-| `agent_governance_rules` | filter | `( array[] $rules )`. Add rules in code: `scope`, `subject`, `pattern`, `action`. Invalid rules are dropped |
-| `agent_governance_simulation_days` | filter | `( int $days )`. Days of history a simulation replays. Default 30, 1 to 365 |
-| `agent_governance_simulation_max_calls` | filter | `( int $calls )`. Most logged calls one replay reads, the newest kept. Default 20000, 100 to 200000 |
-| `agent_governance_simulation_examples` | filter | `( int $examples )`. Example calls kept per agent and kind of change. Default 3, 0 to 10 |
-| `agent_governance_simulation_seconds` | filter | `( int $seconds )`. Seconds a replay may run before it stops with a partial result. Default 20 |
-| `agent_governance_policy_simulated` | action | `( array $result, array $policies, int $days )`. After a replay. Nothing was changed |
-| `agent_governance_suggestion_threshold` | filter | `( int $times )`. Approvals, with no rejection, before an allow rule is suggested. Default 5, at least 2 |
-| `agent_governance_suggestions_limit` | filter | `( int $limit )`. Suggestions shown at once. Default 3 |
-| `agent_governance_suggestions` | filter | `( array[] $suggestions )`. The suggested rules: `key`, `identity`, `agent`, `pattern`, `approved`, `rule` |
-| `agent_governance_suggestion_accepted` | action | `( array $rule, array $suggestion, int $user_id )`. Someone accepted a suggested rule |
-| `agent_governance_suggestion_dismissed` | action | `( string $key, int $user_id )`. Someone hid a suggestion |
-| `agent_governance_can_review_request` | filter | `( bool $allowed, array $request, int $user_id )`. Whether a user may see what a request touches and decide it |
-| `agent_governance_show_admin_bar` | filter | `( bool $show )`. Whether approvers see the waiting count in the admin bar. Default true. The site's "Show the number of waiting calls in the toolbar" setting and each approver's own choice turn it off too |
-| `agent_governance_mcp_adapter_active` | filter | `( bool $active )`. Whether the MCP adapter counts as active, for the Get started card. Default true when its main class is loaded |
-| `agent_governance_evidence` | filter | `( array $payload, string $session )`. The evidence file before it is signed |
-| `agent_governance_evidence_key` | filter | `( string $key )`. The key evidence is signed with. Default derived from the authentication salt |
-| `agent_governance_evidence_exported` | action | `( string $session, int $calls )`. After an evidence file was made |
-| `agent_governance_approver_capability` | filter | `( string $capability )`. Who may approve, reject, roll back and see the log. Default `agent_governance_approve` |
-| `agent_governance_approver_roles` | filter | `( string[] $roles )`. Roles given the approver capability on activation and by the "Give it back" button. Default `administrator` |
-| `agent_governance_fallback_capability` | filter | `( string $capability )`. Who approves while no role has the approver capability. Default `manage_options`. An empty value keeps the default |
-| `agent_governance_remove_capability_on_deactivate` | filter | `( bool $remove )`. Whether deactivating takes the approver capability off every role. Default true. Activating gives it back |
-| `agent_governance_no_approver_message` | filter | `( string $message )`. The notice on Tools > AI Agents while no role has the approver capability |
-| `agent_governance_settings_capability` | filter | `( string $capability )`. Who may change policies and pause agents. Default `manage_options` |
-| `agent_governance_rate_limit` | filter | `( int $per_minute, string $identity )`. 0 turns it off. Default from the setting, 60 |
-| `agent_governance_request_ttl` | filter | `( int $seconds )`. How long a held call waits. Default one day, 60 seconds to 30 days |
-| `agent_governance_redact_keys` | filter | `( string[] $keys )`. Key names whose values are hidden everywhere, matched as a word of the key: key, secret, token, password, pass, auth, bearer, credential, private, signature, salt, api, cookie, session, nonce and more |
-| `agent_governance_redact_patterns` | filter | `( string[] $patterns )`. Regular expressions of values hidden wherever they appear. Default bearer and basic tokens, prefixed API keys and JWTs; application passwords and long random strings are always hidden |
-| `agent_governance_preview_settings` | filter | `( string[] $options )`. Settings whose values a preview shows. Default the core settings of Settings > General, Writing and Reading |
-| `agent_governance_approval_caps` | filter | `( array[]\|null $caps, array $request )`. The capabilities an approver needs to decide a call, each a capability and its arguments. Null applies the strictest rule |
-| `agent_governance_hold_self_changes` | filter | `( bool $hold, array $call )`. Whether an agent's REST call that would deactivate, delete or update this plugin waits for a person. Default true. Never applies to people in wp-admin |
-| `agent_governance_payload_limit` | filter | `( int $bytes, string $context )`. Most bytes stored per `input`, `result` (16384) or `dry_run` (65536). Bigger values become a marked preview |
-| `agent_governance_retention_days` | filter | `( int $days )`. Days log entries and decided requests are kept. Default 30 |
-| `agent_governance_dry_run` | filter | `( array\|null $preview, array $call )`. Your own preview: `summary`, `changes` (`field`, `before`, `after`), optional `object` (`type`, `id`, `label`, `url`) |
-| `agent_governance_ability_preview` | filter | `( array $preview, string $name, mixed $input )`. The preview of an ability without its own: `supported` (false) and `summary` from the ability's label and description |
-| `agent_governance_notify_recipients` | filter | `( string[] $emails, array $request, string $kind )`. Who gets the email about a held call or a reminder (`held` or `reminder`). Default every approver who could open the call's object and has not turned the email off, at most 50 |
-| `agent_governance_notification_email` | filter | `( array\|false $email, array $request, array $requests, string $kind )`. `to`, `subject`, `message`, `headers`. False skips it. `$requests` holds every request in the email, more than one for a burst |
-| `agent_governance_batch_window` | filter | `( int $seconds )`. How long a burst of held requests is grouped into one message. Default from the setting, 5 minutes. 0 to 1 hour |
-| `agent_governance_reminder_lead` | filter | `( int $seconds )`. How long before a request expires approvers are reminded. Default from the setting, 4 hours. 0 turns it off |
-| `agent_governance_webhook_url` | filter | `( string $url )`. The webhook address, for example from a constant |
-| `agent_governance_webhook_payload` | filter | `( array $payload, array $requests, string $kind )`. The body before it is sent as JSON. `$kind` is `held` or `reminder` |
-| `agent_governance_webhook_args` | filter | `( array $args, string $kind )`. The `wp_safe_remote_post()` arguments, for a header such as a token |
-| `agent_governance_default_preferences` | filter | `( array $defaults )`. What `email`, `reminder` and `notice` (the count in the toolbar) are for a person who has not chosen. Default all true |
-| `agent_governance_notification_queued` | action | `( array $request, int $window )`. A held request waits for the next message because one just went out |
-| `agent_governance_approvers_notified` | action | `( array $requests, string $kind, bool $sent )`. After approvers were told, by email or webhook |
-| `agent_governance_reminder_sent` | action | `( array $requests )`. After approvers were reminded about requests that expire soon |
-| `agent_governance_webhook_sent` | action | `( bool $ok, array $requests, string $kind )`. After a webhook message was sent, and whether the receiver accepted it |
-| `agent_governance_preferences_saved` | action | `( int $user_id, array $new, array $old )`. A person changed their notification settings |
-| `agent_governance_pending_message` | filter | `( string $message, int $id, array $call )`. What the agent reads when its call is held. Keep the request ID in it |
-| `agent_governance_denied_message` | filter | `( string $message, array $call, array $decision )`. What the agent reads when its call is refused by a rule, the pause or the rate limit |
-| `agent_governance_session_gap` | filter | `( int $seconds )`. Quiet time that starts a new session. Default 1800 |
-| `agent_governance_list_per_page` | filter | `( int $per_page )`. Rows per page on the screens. Default 30 |
-| `agent_governance_menu_title` | filter | `( string $title )`. The menu label under Tools. Default "AI Agents", short enough to fit on one line with the count. An empty value keeps the default |
-| `agent_governance_via_labels` | filter | `( array $labels )`. How a call came in, as shown on the screens: `app-password` => "Application password", `mcp` => "MCP", `custom` => "Custom code" |
-| `agent_governance_result_labels` | filter | `( array $labels )`. Result codes in words on the Activity tab, such as `agent_governance_pending` => "Waiting for approval". Other codes show as they are |
-| `agent_governance_refusal_codes` | filter | `( string[] $codes )`. Error codes that mean another plugin refused an allowed call from inside it, so it is logged as refused. Default `site_read_only_mode` |
-| `agent_governance_dispatch_abilities` | filter | `( string[] $abilities )`. Abilities that only run other abilities. Default `mcp-adapter/execute-ability` |
-| `agent_governance_passthrough_routes` | filter | `( string[] $routes )`. REST routes the REST check leaves to what runs inside them. Default the agent routes, `/wp-abilities/v1/` and `/batch/v1` |
-| `agent_governance_untracked_post_types` | filter | `( string[] $types )`. Post types sessions do not record. Default `revision`, `customize_changeset`, `oembed_cache`, `user_request` |
-| `agent_governance_client_ip` | filter | `( string $ip )`. The IP address stored with each call. Return an empty string to store none |
-| `agent_governance_undo_url` | filter | `( string $url )`. Where to undo changes a rollback cannot. Default Activity Log with Undo's screen when it is active |
-| `agent_governance_call_logged` | action | `( array $row )`. An agent call was written to the log |
-| `agent_governance_call_denied` | action | `( array $call, array $identity, array $decision )`. A call was refused by a rule, the pause or the rate limit |
-| `agent_governance_call_refused` | action | `( array $call, array $identity, WP_Error $error )`. Another plugin refused an agent call before it ran, such as Site Read-Only Mode during a freeze |
-| `agent_governance_request_held` | action | `( array $request, array $call, array $decision )`. A call was held for approval |
-| `agent_governance_request_approved` | action | `( array $request, int $approver_id )`. Before an approved call runs |
-| `agent_governance_request_rejected` | action | `( array $request, int $approver_id, string $reason )`. A held call was rejected |
-| `agent_governance_request_executed` | action | `( array $request, mixed $result )`. An approved call ran. `status` is `executed` or `failed` |
-| `agent_governance_request_expired` | action | `( array $request, string $reason )`. A held call expired. `$reason` is empty when it only waited too long, and says why when a revoked application password or a session report ended it |
-| `agent_governance_requests_expired_for_user` | action | `( int $user_id, int $expired, string $source )`. A report from Axle Sessions (`not_me` or `signed_out_everywhere`) expired requests |
-| `agent_governance_expire_on_session_report` | filter | `( bool $expire, int $user_id, string $source )`. Whether a Axle Sessions report expires the requests the person's application passwords hold. Default true |
-| `agent_governance_count_scan_limit` | filter | `( int $limit )`. How many of the newest waiting requests are checked when counting what a person may decide. Default 500, 10 to 5000 |
-| `agent_governance_editor_panel` | filter | `( bool $show, WP_Post $post )`. Whether the editor shows the Agent changes panel for a post. Default true. It is only ever offered to people who can edit the post |
-| `agent_governance_can_undo_change` | filter | `( bool $can, int $post_id, int $user_id )`. Whether a person may undo an agent's change to a post. Default: whoever may edit the post, or delete it when the agent created it |
-| `agent_governance_edited_since_slack` | filter | `( int $seconds )`. How long after a call was logged a save still counts as the call's own. Default 5 |
-| `agent_governance_editor_clip` | filter | `( int $length )`. Characters of a field the panel shows on each side. Default 1500, 100 to 20000 |
-| `agent_governance_change_undone` | action | `( int $post_id, int $log_id, int $user_id, string $action )`. One change was undone from the editor, WP-CLI or the ability. `$action` is `restored` or `trashed`; `$user_id` is 0 for WP-CLI |
-| `agent_governance_paused` | action | `( int $user_id )`. Agent writes were paused |
-| `agent_governance_resumed` | action | `( int $user_id )`. Agent writes were allowed again |
-| `agent_governance_session_rolled_back` | action | `( string $scope, array $result, array $plan )`. A session (or an agent's calls since a time) was rolled back. `$result`: `restored`, `trashed`, `failed`, `skipped` |
-| `agent_governance_settings_saved` | action | `( array $settings, array $old )`. The settings changed |
-| `agent_governance_rules_saved` | action | `( array[] $rules, array[] $old )`. The saved rules changed |
-| `agent_governance_cleaned_up` | action | `( array $result )`. After the hourly clean-up: `expired`, `log`, `requests` |
-| `agent_governance_capability_restored` | action | `( string[] $roles, int $user_id )`. The approver capability was given back, from the notice on Tools > AI Agents or WP-CLI |
-| `agent_governance_capability_removed` | action | `( string[] $roles )`. Deactivating took the approver capability off these roles |
+| `axle_agent_approvals_is_agent_request` | filter | `( bool $is_agent, array $signals )`. Whether a call is an agent's. `$signals`: `user_id`, `app_password` (`uuid`, `name`, `user_id`, or null), `route`, `method`, `mcp_session`, `mcp` |
+| `axle_agent_approvals_identity` | filter | `( array $identity, array $signals )`. `key` (max 191 characters), `label`, `user_id`, `via`, `session`. A result without a key is ignored |
+| `axle_agent_approvals_agent_routes` | filter | `( array $routes )`. REST route prefix => label of the routes that make a call an agent call, whoever signs in. Default `/mcp/` |
+| `axle_agent_approvals_policy` | filter | `( array $decision, array $call, array $identity )`. The final decision: `action` (`allow`, `deny`, `require_approval`), `reason`, `rule`. Invalid actions are ignored, and a pause still refuses writes |
+| `axle_agent_approvals_default_rules` | filter | `( array $defaults )`. Action per kind: `readonly`, `write`, `destructive`. Invalid values keep the setting |
+| `axle_agent_approvals_rules` | filter | `( array[] $rules )`. Add rules in code: `scope`, `subject`, `pattern`, `action`. Invalid rules are dropped |
+| `axle_agent_approvals_simulation_days` | filter | `( int $days )`. Days of history a simulation replays. Default 30, 1 to 365 |
+| `axle_agent_approvals_simulation_max_calls` | filter | `( int $calls )`. Most logged calls one replay reads, the newest kept. Default 20000, 100 to 200000 |
+| `axle_agent_approvals_simulation_examples` | filter | `( int $examples )`. Example calls kept per agent and kind of change. Default 3, 0 to 10 |
+| `axle_agent_approvals_simulation_seconds` | filter | `( int $seconds )`. Seconds a replay may run before it stops with a partial result. Default 20 |
+| `axle_agent_approvals_policy_simulated` | action | `( array $result, array $policies, int $days )`. After a replay. Nothing was changed |
+| `axle_agent_approvals_suggestion_threshold` | filter | `( int $times )`. Approvals, with no rejection, before an allow rule is suggested. Default 5, at least 2 |
+| `axle_agent_approvals_suggestions_limit` | filter | `( int $limit )`. Suggestions shown at once. Default 3 |
+| `axle_agent_approvals_suggestions` | filter | `( array[] $suggestions )`. The suggested rules: `key`, `identity`, `agent`, `pattern`, `approved`, `rule` |
+| `axle_agent_approvals_suggestion_accepted` | action | `( array $rule, array $suggestion, int $user_id )`. Someone accepted a suggested rule |
+| `axle_agent_approvals_suggestion_dismissed` | action | `( string $key, int $user_id )`. Someone hid a suggestion |
+| `axle_agent_approvals_can_review_request` | filter | `( bool $allowed, array $request, int $user_id )`. Whether a user may see what a request touches and decide it |
+| `axle_agent_approvals_show_admin_bar` | filter | `( bool $show )`. Whether approvers see the waiting count in the admin bar. Default true. The site's "Show the number of waiting calls in the toolbar" setting and each approver's own choice turn it off too |
+| `axle_agent_approvals_mcp_adapter_active` | filter | `( bool $active )`. Whether the MCP adapter counts as active, for the Get started card. Default true when its main class is loaded |
+| `axle_agent_approvals_evidence` | filter | `( array $payload, string $session )`. The evidence file before it is signed |
+| `axle_agent_approvals_evidence_key` | filter | `( string $key )`. The key evidence is signed with. Default derived from the authentication salt |
+| `axle_agent_approvals_evidence_exported` | action | `( string $session, int $calls )`. After an evidence file was made |
+| `axle_agent_approvals_approver_capability` | filter | `( string $capability )`. Who may approve, reject, roll back and see the log. Default `axle_agent_approvals_approve` |
+| `axle_agent_approvals_approver_roles` | filter | `( string[] $roles )`. Roles given the approver capability on activation and by the "Give it back" button. Default `administrator` |
+| `axle_agent_approvals_fallback_capability` | filter | `( string $capability )`. Who approves while no role has the approver capability. Default `manage_options`. An empty value keeps the default |
+| `axle_agent_approvals_remove_capability_on_deactivate` | filter | `( bool $remove )`. Whether deactivating takes the approver capability off every role. Default true. Activating gives it back |
+| `axle_agent_approvals_no_approver_message` | filter | `( string $message )`. The notice on Tools > AI Agents while no role has the approver capability |
+| `axle_agent_approvals_settings_capability` | filter | `( string $capability )`. Who may change policies and pause agents. Default `manage_options` |
+| `axle_agent_approvals_rate_limit` | filter | `( int $per_minute, string $identity )`. 0 turns it off. Default from the setting, 60 |
+| `axle_agent_approvals_request_ttl` | filter | `( int $seconds )`. How long a held call waits. Default one day, 60 seconds to 30 days |
+| `axle_agent_approvals_redact_keys` | filter | `( string[] $keys )`. Key names whose values are hidden everywhere, matched as a word of the key: key, secret, token, password, pass, auth, bearer, credential, private, signature, salt, api, cookie, session, nonce and more |
+| `axle_agent_approvals_redact_patterns` | filter | `( string[] $patterns )`. Regular expressions of values hidden wherever they appear. Default bearer and basic tokens, prefixed API keys and JWTs; application passwords and long random strings are always hidden |
+| `axle_agent_approvals_preview_settings` | filter | `( string[] $options )`. Settings whose values a preview shows. Default the core settings of Settings > General, Writing and Reading |
+| `axle_agent_approvals_approval_caps` | filter | `( array[]\|null $caps, array $request )`. The capabilities an approver needs to decide a call, each a capability and its arguments. Null applies the strictest rule |
+| `axle_agent_approvals_hold_self_changes` | filter | `( bool $hold, array $call )`. Whether an agent's REST call that would deactivate, delete or update this plugin waits for a person. Default true. Never applies to people in wp-admin |
+| `axle_agent_approvals_payload_limit` | filter | `( int $bytes, string $context )`. Most bytes stored per `input`, `result` (16384) or `dry_run` (65536). Bigger values become a marked preview |
+| `axle_agent_approvals_retention_days` | filter | `( int $days )`. Days log entries and decided requests are kept. Default 30 |
+| `axle_agent_approvals_dry_run` | filter | `( array\|null $preview, array $call )`. Your own preview: `summary`, `changes` (`field`, `before`, `after`), optional `object` (`type`, `id`, `label`, `url`) |
+| `axle_agent_approvals_ability_preview` | filter | `( array $preview, string $name, mixed $input )`. The preview of an ability without its own: `supported` (false) and `summary` from the ability's label and description |
+| `axle_agent_approvals_notify_recipients` | filter | `( string[] $emails, array $request, string $kind )`. Who gets the email about a held call or a reminder (`held` or `reminder`). Default every approver who could open the call's object and has not turned the email off, at most 50 |
+| `axle_agent_approvals_notification_email` | filter | `( array\|false $email, array $request, array $requests, string $kind )`. `to`, `subject`, `message`, `headers`. False skips it. `$requests` holds every request in the email, more than one for a burst |
+| `axle_agent_approvals_batch_window` | filter | `( int $seconds )`. How long a burst of held requests is grouped into one message. Default from the setting, 5 minutes. 0 to 1 hour |
+| `axle_agent_approvals_reminder_lead` | filter | `( int $seconds )`. How long before a request expires approvers are reminded. Default from the setting, 4 hours. 0 turns it off |
+| `axle_agent_approvals_webhook_url` | filter | `( string $url )`. The webhook address, for example from a constant |
+| `axle_agent_approvals_webhook_payload` | filter | `( array $payload, array $requests, string $kind )`. The body before it is sent as JSON. `$kind` is `held` or `reminder` |
+| `axle_agent_approvals_webhook_args` | filter | `( array $args, string $kind )`. The `wp_safe_remote_post()` arguments, for a header such as a token |
+| `axle_agent_approvals_default_preferences` | filter | `( array $defaults )`. What `email`, `reminder` and `notice` (the count in the toolbar) are for a person who has not chosen. Default all true |
+| `axle_agent_approvals_notification_queued` | action | `( array $request, int $window )`. A held request waits for the next message because one just went out |
+| `axle_agent_approvals_approvers_notified` | action | `( array $requests, string $kind, bool $sent )`. After approvers were told, by email or webhook |
+| `axle_agent_approvals_reminder_sent` | action | `( array $requests )`. After approvers were reminded about requests that expire soon |
+| `axle_agent_approvals_webhook_sent` | action | `( bool $ok, array $requests, string $kind )`. After a webhook message was sent, and whether the receiver accepted it |
+| `axle_agent_approvals_preferences_saved` | action | `( int $user_id, array $new, array $old )`. A person changed their notification settings |
+| `axle_agent_approvals_pending_message` | filter | `( string $message, int $id, array $call )`. What the agent reads when its call is held. Keep the request ID in it |
+| `axle_agent_approvals_denied_message` | filter | `( string $message, array $call, array $decision )`. What the agent reads when its call is refused by a rule, the pause or the rate limit |
+| `axle_agent_approvals_session_gap` | filter | `( int $seconds )`. Quiet time that starts a new session. Default 1800 |
+| `axle_agent_approvals_list_per_page` | filter | `( int $per_page )`. Rows per page on the screens. Default 30 |
+| `axle_agent_approvals_menu_title` | filter | `( string $title )`. The menu label under Tools. Default "AI Agents", short enough to fit on one line with the count. An empty value keeps the default |
+| `axle_agent_approvals_via_labels` | filter | `( array $labels )`. How a call came in, as shown on the screens: `app-password` => "Application password", `mcp` => "MCP", `custom` => "Custom code" |
+| `axle_agent_approvals_result_labels` | filter | `( array $labels )`. Result codes in words on the Activity tab, such as `axle_agent_approvals_pending` => "Waiting for approval". Other codes show as they are |
+| `axle_agent_approvals_refusal_codes` | filter | `( string[] $codes )`. Error codes that mean another plugin refused an allowed call from inside it, so it is logged as refused. Default `site_read_only_mode` |
+| `axle_agent_approvals_dispatch_abilities` | filter | `( string[] $abilities )`. Abilities that only run other abilities. Default `mcp-adapter/execute-ability` |
+| `axle_agent_approvals_passthrough_routes` | filter | `( string[] $routes )`. REST routes the REST check leaves to what runs inside them. Default the agent routes, `/wp-abilities/v1/` and `/batch/v1` |
+| `axle_agent_approvals_untracked_post_types` | filter | `( string[] $types )`. Post types sessions do not record. Default `revision`, `customize_changeset`, `oembed_cache`, `user_request` |
+| `axle_agent_approvals_client_ip` | filter | `( string $ip )`. The IP address stored with each call. Return an empty string to store none |
+| `axle_agent_approvals_undo_url` | filter | `( string $url )`. Where to undo changes a rollback cannot. Default Activity Log with Undo's screen when it is active |
+| `axle_agent_approvals_call_logged` | action | `( array $row )`. An agent call was written to the log |
+| `axle_agent_approvals_call_denied` | action | `( array $call, array $identity, array $decision )`. A call was refused by a rule, the pause or the rate limit |
+| `axle_agent_approvals_call_refused` | action | `( array $call, array $identity, WP_Error $error )`. Another plugin refused an agent call before it ran, such as Site Read-Only Mode during a freeze |
+| `axle_agent_approvals_request_held` | action | `( array $request, array $call, array $decision )`. A call was held for approval |
+| `axle_agent_approvals_request_approved` | action | `( array $request, int $approver_id )`. Before an approved call runs |
+| `axle_agent_approvals_request_rejected` | action | `( array $request, int $approver_id, string $reason )`. A held call was rejected |
+| `axle_agent_approvals_request_executed` | action | `( array $request, mixed $result )`. An approved call ran. `status` is `executed` or `failed` |
+| `axle_agent_approvals_request_expired` | action | `( array $request, string $reason )`. A held call expired. `$reason` is empty when it only waited too long, and says why when a revoked application password or a session report ended it |
+| `axle_agent_approvals_requests_expired_for_user` | action | `( int $user_id, int $expired, string $source )`. A report from Axle Sessions (`not_me` or `signed_out_everywhere`) expired requests |
+| `axle_agent_approvals_expire_on_session_report` | filter | `( bool $expire, int $user_id, string $source )`. Whether a Axle Sessions report expires the requests the person's application passwords hold. Default true |
+| `axle_agent_approvals_count_scan_limit` | filter | `( int $limit )`. How many of the newest waiting requests are checked when counting what a person may decide. Default 500, 10 to 5000 |
+| `axle_agent_approvals_editor_panel` | filter | `( bool $show, WP_Post $post )`. Whether the editor shows the Agent changes panel for a post. Default true. It is only ever offered to people who can edit the post |
+| `axle_agent_approvals_can_undo_change` | filter | `( bool $can, int $post_id, int $user_id )`. Whether a person may undo an agent's change to a post. Default: whoever may edit the post, or delete it when the agent created it |
+| `axle_agent_approvals_edited_since_slack` | filter | `( int $seconds )`. How long after a call was logged a save still counts as the call's own. Default 5 |
+| `axle_agent_approvals_editor_clip` | filter | `( int $length )`. Characters of a field the panel shows on each side. Default 1500, 100 to 20000 |
+| `axle_agent_approvals_change_undone` | action | `( int $post_id, int $log_id, int $user_id, string $action )`. One change was undone from the editor, WP-CLI or the ability. `$action` is `restored` or `trashed`; `$user_id` is 0 for WP-CLI |
+| `axle_agent_approvals_paused` | action | `( int $user_id )`. Agent writes were paused |
+| `axle_agent_approvals_resumed` | action | `( int $user_id )`. Agent writes were allowed again |
+| `axle_agent_approvals_session_rolled_back` | action | `( string $scope, array $result, array $plan )`. A session (or an agent's calls since a time) was rolled back. `$result`: `restored`, `trashed`, `failed`, `skipped` |
+| `axle_agent_approvals_settings_saved` | action | `( array $settings, array $old )`. The settings changed |
+| `axle_agent_approvals_rules_saved` | action | `( array[] $rules, array[] $old )`. The saved rules changed |
+| `axle_agent_approvals_cleaned_up` | action | `( array $result )`. After the hourly clean-up: `expired`, `log`, `requests` |
+| `axle_agent_approvals_capability_restored` | action | `( string[] $roles, int $user_id )`. The approver capability was given back, from the notice on Tools > AI Agents or WP-CLI |
+| `axle_agent_approvals_capability_removed` | action | `( string[] $roles )`. Deactivating took the approver capability off these roles |
 
 `$call` is `source` (`ability` or `rest`), `target` (the ability name or REST route), `method`, `kind` (`readonly`, `write`, `destructive`) and `input`.
 
@@ -292,18 +292,18 @@ The screen's script reads these through `wp.hooks` on each use, so scripts loade
 
 | Hook | Type | Use |
 | --- | --- | --- |
-| `agentGovernance.confirmMessage` | filter | `( message, action, button )`. The question before approve, reject, rollback or pause. Return an empty string to skip it |
-| `agentGovernance.confirmed` | action | `( action, button )`. The person confirmed |
-| `agentGovernance.ruleAdded` | action | `( row )`. A row was added to the rules table |
-| `agentGovernance.editorPanelTitle` | filter | `( title )`. The heading of the editor panel |
-| `agentGovernance.changeUndone` | action | `( postId, action )`. A change was undone in the editor |
-| `agentGovernance.requestDecided` | action | `( requestId, decision )`. A request was approved or rejected in the editor |
+| `axleAgentApprovals.confirmMessage` | filter | `( message, action, button )`. The question before approve, reject, rollback or pause. Return an empty string to skip it |
+| `axleAgentApprovals.confirmed` | action | `( action, button )`. The person confirmed |
+| `axleAgentApprovals.ruleAdded` | action | `( row )`. A row was added to the rules table |
+| `axleAgentApprovals.editorPanelTitle` | filter | `( title )`. The heading of the editor panel |
+| `axleAgentApprovals.changeUndone` | action | `( postId, action )`. A change was undone in the editor |
+| `axleAgentApprovals.requestDecided` | action | `( requestId, decision )`. A request was approved or rejected in the editor |
 
 ### Examples
 
 ```php
 // Hold every write by agents of contributors and authors, not just deletes.
-add_filter( 'agent_governance_policy', function ( $decision, $call, $identity ) {
+add_filter( 'axle_agent_approvals_policy', function ( $decision, $call, $identity ) {
 	$user = get_userdata( $identity['user_id'] );
 	if ( $user && array_intersect( array( 'contributor', 'author' ), $user->roles ) && 'readonly' !== $call['kind'] && 'allow' === $decision['action'] ) {
 		$decision['action'] = 'require_approval';
@@ -313,12 +313,12 @@ add_filter( 'agent_governance_policy', function ( $decision, $call, $identity ) 
 }, 10, 3 );
 
 // Send held calls to a Slack channel as well.
-add_action( 'agent_governance_request_held', function ( $request ) {
+add_action( 'axle_agent_approvals_request_held', function ( $request ) {
 	wp_remote_post( MY_SLACK_WEBHOOK, array( 'body' => wp_json_encode( array( 'text' => sprintf( 'Agent request #%d: %s %s', $request['id'], $request['method'], $request['target'] ) ) ) ) );
 } );
 
 // Night shift: no agent writes between 22:00 and 06:00 site time.
-add_filter( 'agent_governance_default_rules', function ( $defaults ) {
+add_filter( 'axle_agent_approvals_default_rules', function ( $defaults ) {
 	$hour = (int) wp_date( 'G' );
 	if ( $hour >= 22 || $hour < 6 ) {
 		$defaults['write'] = 'require_approval';
@@ -330,30 +330,30 @@ add_filter( 'agent_governance_default_rules', function ( $defaults ) {
 ## WP-CLI
 
 ```sh
-wp agent-governance pending [--format=<format>]
-wp agent-governance show <id> [--format=json|yaml]
-wp agent-governance approve <id>                      # runs it as the agent's user
-wp agent-governance reject <id> [--reason=<reason>]
-wp agent-governance log [--identity=<agent>] [--status=allowed|denied|held|executed|failed|refused] [--session=<session>] [--limit=<n>] [--format=<format>]
-wp agent-governance sessions [--identity=<agent>] [--format=<format>]
-wp agent-governance rollback <agent> [--since=<when>] [--session=<session>] [--dry-run] [--yes]
-wp agent-governance post-changes <post_id> [--format=json|yaml]   # the latest agent change to one post
-wp agent-governance undo-change <post_id> [--force] [--yes]       # undo it for this post only
-wp agent-governance pause
-wp agent-governance resume
-wp agent-governance status [--format=<format>]
-wp agent-governance rules [--format=<format>]
-wp agent-governance add-rule <pattern> <allow|deny|require_approval> [--scope=default|agent|user|role] [--subject=<subject>]
-wp agent-governance delete-rule <id>
-wp agent-governance simulate [--policy=<file>] [--without-rule=<id>] [--days=<n>] [--format=<format>]   # try a draft on past calls, saves nothing
-wp agent-governance evidence <session> > evidence.json   # signed JSON evidence for a session, on standard output
-wp agent-governance verify-evidence <file>               # check the signature
-wp agent-governance settings [--rate-limit=<n>] [--retention-days=<n>] [--email=on|off] [--notice=on|off] [--webhook-url=<url>] [--webhook-format=json|slack] [--batch-minutes=<n>] [--reminder-hours=<n>] [--readonly=<action>] [--write=<action>] [--destructive=<action>]
-wp agent-governance notify-test                       # send a test message to the webhook
-wp agent-governance notify-user <user> [--email=on|off] [--reminder=on|off] [--notice=on|off] [--format=<format>]
-wp agent-governance remind                            # remind about requests close to expiring now
-wp agent-governance cleanup                           # expire overdue requests and purge old log rows now
-wp agent-governance restore-capability                # give the approver capability back to Administrator
+wp axle-agent-approvals pending [--format=<format>]
+wp axle-agent-approvals show <id> [--format=json|yaml]
+wp axle-agent-approvals approve <id>                      # runs it as the agent's user
+wp axle-agent-approvals reject <id> [--reason=<reason>]
+wp axle-agent-approvals log [--identity=<agent>] [--status=allowed|denied|held|executed|failed|refused] [--session=<session>] [--limit=<n>] [--format=<format>]
+wp axle-agent-approvals sessions [--identity=<agent>] [--format=<format>]
+wp axle-agent-approvals rollback <agent> [--since=<when>] [--session=<session>] [--dry-run] [--yes]
+wp axle-agent-approvals post-changes <post_id> [--format=json|yaml]   # the latest agent change to one post
+wp axle-agent-approvals undo-change <post_id> [--force] [--yes]       # undo it for this post only
+wp axle-agent-approvals pause
+wp axle-agent-approvals resume
+wp axle-agent-approvals status [--format=<format>]
+wp axle-agent-approvals rules [--format=<format>]
+wp axle-agent-approvals add-rule <pattern> <allow|deny|require_approval> [--scope=default|agent|user|role] [--subject=<subject>]
+wp axle-agent-approvals delete-rule <id>
+wp axle-agent-approvals simulate [--policy=<file>] [--without-rule=<id>] [--days=<n>] [--format=<format>]   # try a draft on past calls, saves nothing
+wp axle-agent-approvals evidence <session> > evidence.json   # signed JSON evidence for a session, on standard output
+wp axle-agent-approvals verify-evidence <file>               # check the signature
+wp axle-agent-approvals settings [--rate-limit=<n>] [--retention-days=<n>] [--email=on|off] [--notice=on|off] [--webhook-url=<url>] [--webhook-format=json|slack] [--batch-minutes=<n>] [--reminder-hours=<n>] [--readonly=<action>] [--write=<action>] [--destructive=<action>]
+wp axle-agent-approvals notify-test                       # send a test message to the webhook
+wp axle-agent-approvals notify-user <user> [--email=on|off] [--reminder=on|off] [--notice=on|off] [--format=<format>]
+wp axle-agent-approvals remind                            # remind about requests close to expiring now
+wp axle-agent-approvals cleanup                           # expire overdue requests and purge old log rows now
+wp axle-agent-approvals restore-capability                # give the approver capability back to Administrator
 ```
 
 `--notice` turns the count of waiting requests in the toolbar on or off.
@@ -364,11 +364,11 @@ wp agent-governance restore-capability                # give the approver capabi
 
 On the **Policies** tab, **Try this policy** replays the calls in the audit log (30 days by default, at most 20,000 calls, the newest if there are more) against the rules, defaults and rate limit as they are in the form, and against the policies live today. It shows per agent how many calls would be allowed, held for approval, refused or rate limited, which of them change ("14 calls that ran would have waited for approval") and example calls behind each change. Nothing is saved and no call is run. The form keeps the draft, so **Save policies** saves exactly what was tried.
 
-The replay calls `Policy::resolve()`, the same function live calls use, so the two cannot drift apart. The rate limit is counted over the replayed calls, one minute at a time. The replay leaves out the pause, and anything the `agent_governance_policy` filter decides in code. Rules defined in code with `agent_governance_rules` stay in the draft. Calls that ran after approval, calls another plugin refused and this plugin's own abilities are not replayed.
+The replay calls `Policy::resolve()`, the same function live calls use, so the two cannot drift apart. The rate limit is counted over the replayed calls, one minute at a time. The replay leaves out the pause, and anything the `axle_agent_approvals_policy` filter decides in code. Rules defined in code with `axle_agent_approvals_rules` stay in the draft. Calls that ran after approval, calls another plugin refused and this plugin's own abilities are not replayed.
 
 ```sh
-wp agent-governance simulate --policy=tighter.json --days=14
-wp agent-governance simulate --without-rule=3fa9c1d2 --format=json
+wp axle-agent-approvals simulate --policy=tighter.json --days=14
+wp axle-agent-approvals simulate --without-rule=3fa9c1d2 --format=json
 ```
 
 The policy file is JSON with `rules`, `defaults` and `rate_limit`. Anything left out keeps its live value. The same replay is **Try this policy** on the Policies tab, for people who may change policies.
@@ -395,29 +395,31 @@ The approver capability opens the queue. Deciding a request, and seeing its prev
 | `/wp/v2/settings` | `manage_options` |
 | Anything else, every ability included | `manage_options`, and the call's own permission check (the ability's permission callback, or the REST route's) passing for the approver |
 
-`agent_governance_approval_caps` changes the list for a call; return null for the strictest rule. An approver without the rights sees a notice instead, is not emailed the summary, and deciding is refused with `agent_governance_forbidden`. Rolling back a session works the same way: posts the person may not edit are left alone and the session stays open. WP-CLI, which has no signed-in person, is trusted. `agent_governance_can_review_request` has the last word.
+`axle_agent_approvals_approval_caps` changes the list for a call; return null for the strictest rule. An approver without the rights sees a notice instead, is not emailed the summary, and deciding is refused with `axle_agent_approvals_forbidden`. Rolling back a session works the same way: posts the person may not edit are left alone and the session stays open. WP-CLI, which has no signed-in person, is trusted. `axle_agent_approvals_can_review_request` has the last word.
 
 ## Evidence
 
-On a session's review screen, **Download signed evidence** gives a JSON file: the calls, what was decided for each, who approved, how long it took and when it was rolled back. Inputs and results are left out. The file carries an HMAC-SHA256 made with a key only this site has (`agent_governance_evidence_key` changes it), so `wp agent-governance verify-evidence <file>` can say whether the file changed. `wp agent-governance evidence <session>` prints the same file to standard output.
+On a session's review screen, **Download signed evidence** gives a JSON file: the calls, what was decided for each, who approved, how long it took and when it was rolled back. Inputs and results are left out. The file carries an HMAC-SHA256 made with a key only this site has (`axle_agent_approvals_evidence_key` changes it), so `wp axle-agent-approvals verify-evidence <file>` can say whether the file changed. `wp axle-agent-approvals evidence <session>` prints the same file to standard output.
 
 ## Data
 
 | Where | Contents |
 | --- | --- |
-| `{prefix}agent_governance_log` table | One row per agent call: time, identity, agent name, user, session, how it came in, ability or route, method, kind, outcome, reason, result, request ID, duration, IP address, input (secrets removed, cut at 16 KB), the posts it changed, and when it was rolled back |
-| `{prefix}agent_governance_requests` table | One row per held call: time, identity, agent, user, session, ability or route, method, input (full until decided, then with secrets removed), status, who decided and when, reason, result, the dry-run preview and the object it names (type and ID), so a post can find the requests held on it |
-| `{prefix}agent_governance_posts` table | One row per post an agent call created or updated: the post, the log row of the call, when, how, and when and by whom it was undone. Follows the log's retention |
-| `agent_governance_settings` option | Pause, rate limit, retention, notifications and the defaults per kind |
-| `agent_governance_rules` option | Saved rules |
-| `agent_governance_outbox`, `agent_governance_last_notified`, `agent_governance_reminded` and `agent_governance_webhook_status` options | Requests waiting for the end of a burst, when the last message went out, requests already reminded about, and how the last webhook message went. Not loaded on every request |
-| `agent_governance_notify` user meta | One person's email, reminder and toolbar count settings |
-| `agent_governance_db_version` option | Table version. Removed on deactivation, so the next activation sets the capability up again |
-| `agent_governance_approve` capability | Given to administrators on activation. Taken off every role on deactivation and on uninstall, so no role keeps it while the plugin is off |
+| `{prefix}axle_agent_approvals_log` table | One row per agent call: time, identity, agent name, user, session, how it came in, ability or route, method, kind, outcome, reason, result, request ID, duration, IP address, input (secrets removed, cut at 16 KB), the posts it changed, and when it was rolled back |
+| `{prefix}axle_agent_approvals_requests` table | One row per held call: time, identity, agent, user, session, ability or route, method, input (full until decided, then with secrets removed), status, who decided and when, reason, result, the dry-run preview and the object it names (type and ID), so a post can find the requests held on it |
+| `{prefix}axle_agent_approvals_posts` table | One row per post an agent call created or updated: the post, the log row of the call, when, how, and when and by whom it was undone. Follows the log's retention |
+| `axle_agent_approvals_settings` option | Pause, rate limit, retention, notifications and the defaults per kind |
+| `axle_agent_approvals_rules` option | Saved rules |
+| `axle_agent_approvals_outbox`, `axle_agent_approvals_last_notified`, `axle_agent_approvals_reminded` and `axle_agent_approvals_webhook_status` options | Requests waiting for the end of a burst, when the last message went out, requests already reminded about, and how the last webhook message went. Not loaded on every request |
+| `axle_agent_approvals_notify` user meta | One person's email, reminder and toolbar count settings |
+| `axle_agent_approvals_db_version` option | Table version. Removed on deactivation, so the next activation sets the capability up again |
+| `axle_agent_approvals_approve` capability | Given to administrators on activation. Taken off every role on deactivation and on uninstall, so no role keeps it while the plugin is off |
 
-The `agent_governance_flush_notifications` event sends a burst once its group time is over. The `agent_governance_cleanup` cron event runs hourly, reminds approvers about requests close to expiring, and it expires requests that waited too long and deletes log rows and decided requests older than the retention period, 1000 of each per run. The count of waiting requests is cached in the object cache per person until a request changes.
+The `axle_agent_approvals_flush_notifications` event sends a burst once its group time is over. The `axle_agent_approvals_cleanup` cron event runs hourly, reminds approvers about requests close to expiring, and it expires requests that waited too long and deletes log rows and decided requests older than the retention period, 1000 of each per run. The count of waiting requests is cached in the object cache per person until a request changes.
 
-Uninstalling drops all three tables, deletes the options and user meta, removes the capability and the cron event, on every site of a network.
+Sites that ran 1.0.0 from GitHub, when the plugin was called Agent Governance, keep their data. On the first request after the update, the three tables, the options, the user meta and the approver capability move from `agent_governance_` to `axle_agent_approvals_` (`src/Upgrade.php`), and the old scheduled events are cleared. A value already under the new name is never replaced.
+
+Uninstalling drops all three tables, deletes the options and user meta, removes the capability and the cron event, on every site of a network, under both names.
 
 ## Privacy
 
@@ -430,16 +432,16 @@ The log and the queue hold user IDs, IP addresses and what agents sent, which ca
 - **Tools > Erase Personal Data** removes the user, IP address and input from their calls and requests, and their name from the changes they undid, keeping a record that the calls happened, and rejects their pending requests
 - the webhook gets no secrets and, for objects its owner could not open, no details
 - **Settings > Privacy** gets suggested text
-- log entries are deleted after 30 days (`agent_governance_retention_days`), and `agent_governance_client_ip` can keep IP addresses out entirely
+- log entries are deleted after 30 days (`axle_agent_approvals_retention_days`), and `axle_agent_approvals_client_ip` can keep IP addresses out entirely
 
 ## Limits
 
 - XML-RPC calls with an application password are not checked. Agents use the REST API and the Abilities API.
-- Agents that sign in some other way, such as a JWT or OAuth plugin, are not recognised by default. Mark their requests with `agent_governance_is_agent_request`.
+- Agents that sign in some other way, such as a JWT or OAuth plugin, are not recognised by default. Mark their requests with `axle_agent_approvals_is_agent_request`.
 - Undoing one change in the editor works on the latest agent change to a post. When a person saved the post since, it warns first, and **Undo anyway** keeps what they saved in the revisions.
 - Only post changes can be rolled back here. Options, terms, users, menus and anything deleted permanently are listed as not reversible.
 - A held REST call is sent again with the same route, query and JSON body. Calls that upload files are not replayed with the file.
 - The rate limit counts calls in the log, so it is exact per site but costs a small indexed query per agent call.
 - A webhook has one address for the whole site and no sign-in, so it cannot tell who reads the channel. Use a private channel, and keep in mind that details are shown for what the person who saved it could open.
 - Burst messages and reminders go out when WP-Cron runs. On a site with cron turned off, run it from the system.
-- The IP address is the one PHP sees. Behind a proxy that does not pass the visitor's address through, it is the proxy's; use `agent_governance_client_ip` to read a trusted header.
+- The IP address is the one PHP sees. Behind a proxy that does not pass the visitor's address through, it is the proxy's; use `axle_agent_approvals_client_ip` to read a trusted header.

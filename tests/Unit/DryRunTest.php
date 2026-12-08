@@ -2,13 +2,13 @@
 /**
  * Tests for the dry-run previews.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\DryRun;
-use AryanX\Axle\AgentGovernance\Redactor;
+use AryanX\Axle\AgentApprovals\DryRun;
+use AryanX\Axle\AgentApprovals\Redactor;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 
@@ -342,7 +342,7 @@ final class DryRunTest extends AgentTestCase {
 				}
 			}
 		);
-		Filters\expectApplied( 'agent_governance_ability_preview' )->once()->with( array( 'supported' => false, 'summary' => 'Runs "Ping".' ), 'my/ping', null )->andReturn( array( 'summary' => 'Pings the server.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		Filters\expectApplied( 'axle_agent_approvals_ability_preview' )->once()->with( array( 'supported' => false, 'summary' => 'Runs "Ping".' ), 'my/ping', null )->andReturn( array( 'summary' => 'Pings the server.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 
 		$preview = DryRun::ability( 'my/ping', null );
 
@@ -371,7 +371,7 @@ final class DryRunTest extends AgentTestCase {
 	}
 
 	public function test_the_dry_run_filter_supplies_a_preview(): void {
-		Filters\expectApplied( 'agent_governance_dry_run' )->once()->with( null, \Mockery::type( 'array' ) )->andReturn(
+		Filters\expectApplied( 'axle_agent_approvals_dry_run' )->once()->with( null, \Mockery::type( 'array' ) )->andReturn(
 			array(
 				'summary' => 'Sends 3 emails.',
 				'changes' => array(

@@ -2,15 +2,15 @@
 /**
  * Applies the policy to every ability an agent runs.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Guards;
+namespace AryanX\Axle\AgentApprovals\Guards;
 
-use AryanX\Axle\AgentGovernance\Context;
-use AryanX\Axle\AgentGovernance\Gate;
-use AryanX\Axle\AgentGovernance\Service;
-use AryanX\Axle\AgentGovernance\Settings;
+use AryanX\Axle\AgentApprovals\Context;
+use AryanX\Axle\AgentApprovals\Gate;
+use AryanX\Axle\AgentApprovals\Service;
+use AryanX\Axle\AgentApprovals\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -94,7 +94,7 @@ final class AbilityGuard implements Service {
 		 *
 		 * @param string[] $abilities Ability names. Default mcp-adapter/execute-ability.
 		 */
-		$list = (array) apply_filters( 'agent_governance_dispatch_abilities', array( 'mcp-adapter/execute-ability' ) );
+		$list = (array) apply_filters( 'axle_agent_approvals_dispatch_abilities', array( 'mcp-adapter/execute-ability' ) );
 
 		return array_map( 'strval', $list );
 	}
@@ -115,7 +115,7 @@ final class AbilityGuard implements Service {
 			return $pre;
 		}
 
-		$ability = is_object( $ability ) ? $ability : ( function_exists( 'wp_get_ability' ) ? wp_get_ability( $name ) : null );
+		$ability = is_object( $ability ) ? $ability : self::find( $name );
 
 		// Another plugin already answered, such as Axle Read-Only Mode during a freeze.
 		// When it refused an agent's call, the call still belongs in the log.
@@ -269,6 +269,21 @@ final class AbilityGuard implements Service {
 		}
 
 		return ! empty( $annotations['destructive'] ) ? 'destructive' : 'write';
+	}
+
+	/**
+	 * An ability by name, or null when it is not registered. Asks first, so an
+	 * unknown name never makes WordPress report a lookup of a missing ability.
+	 *
+	 * @param string $name Ability name.
+	 * @return object|null
+	 */
+	public static function find( string $name ) {
+		if ( ! function_exists( 'wp_get_ability' ) || ( function_exists( 'wp_has_ability' ) && ! wp_has_ability( $name ) ) ) {
+			return null;
+		}
+
+		return wp_get_ability( $name );
 	}
 
 	/**

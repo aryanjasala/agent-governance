@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<ruleset name="Agent Governance">
-	<description>WordPress coding standards for Agent Governance.</description>
+<ruleset name="Axle Agent Approvals">
+	<description>WordPress coding standards for Axle Agent Approvals.</description>
 
 	<file>.</file>
 	<exclude-pattern>/vendor/*</exclude-pattern>
@@ -24,7 +24,7 @@
 	<rule ref="WordPress.WP.I18n">
 		<properties>
 			<property name="text_domain" type="array">
-				<element value="agent-governance"/>
+				<element value="axle-agent-approvals"/>
 			</property>
 		</properties>
 	</rule>
@@ -32,8 +32,8 @@
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
 		<properties>
 			<property name="prefixes" type="array">
-				<element value="AryanX\Axle\AgentGovernance"/>
-				<element value="agent_governance"/>
+				<element value="AryanX\Axle\AgentApprovals"/>
+				<element value="axle_agent_approvals"/>
 			</property>
 		</properties>
 	</rule>

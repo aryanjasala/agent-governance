@@ -4,10 +4,10 @@
  * or signs out everywhere, what their application passwords asked and still
  * waits for approval stops waiting.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -90,13 +90,13 @@ final class SessionSignals implements Service {
 		 * @param int    $user_id The user.
 		 * @param string $source  not_me or signed_out_everywhere.
 		 */
-		if ( $user_id < 1 || ! apply_filters( 'agent_governance_expire_on_session_report', true, $user_id, $source ) ) {
+		if ( $user_id < 1 || ! apply_filters( 'axle_agent_approvals_expire_on_session_report', true, $user_id, $source ) ) {
 			return;
 		}
 
 		$reason = 'not_me' === $source
-			? __( 'Expired: the user reported a sign-in that was not theirs.', 'agent-governance' )
-			: __( 'Expired: the user was signed out everywhere.', 'agent-governance' );
+			? __( 'Expired: the user reported a sign-in that was not theirs.', 'axle-agent-approvals' )
+			: __( 'Expired: the user was signed out everywhere.', 'axle-agent-approvals' );
 
 		$expired = $this->approvals->expire_for_user( $user_id, $reason );
 
@@ -108,7 +108,7 @@ final class SessionSignals implements Service {
 			 * @param int    $expired How many.
 			 * @param string $source  not_me or signed_out_everywhere.
 			 */
-			do_action( 'agent_governance_requests_expired_for_user', $user_id, $expired, $source );
+			do_action( 'axle_agent_approvals_requests_expired_for_user', $user_id, $expired, $source );
 		}
 	}
 

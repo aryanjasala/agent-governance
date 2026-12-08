@@ -2,13 +2,13 @@
 /**
  * Tests for the policy engine.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Policy;
-use AryanX\Axle\AgentGovernance\Settings;
+use AryanX\Axle\AgentApprovals\Policy;
+use AryanX\Axle\AgentApprovals\Settings;
 use Brain\Monkey\Filters;
 use Mockery;
 
@@ -61,14 +61,14 @@ final class PolicyTest extends AgentTestCase {
 	 * @param array[] $rules Rules.
 	 */
 	private function rules( array $rules ): void {
-		$this->options['agent_governance_rules'] = $rules;
+		$this->options['axle_agent_approvals_rules'] = $rules;
 	}
 
 	/**
 	 * Turns the rate limit off, so no count is read.
 	 */
 	private function no_rate_limit(): void {
-		$this->options['agent_governance_settings'] = array( 'rate_limit' => 0 );
+		$this->options['axle_agent_approvals_settings'] = array( 'rate_limit' => 0 );
 	}
 
 	public function test_defaults_allow_reads_and_writes_and_hold_destructive_calls(): void {
@@ -83,7 +83,7 @@ final class PolicyTest extends AgentTestCase {
 	}
 
 	public function test_saved_defaults_per_kind(): void {
-		$this->options['agent_governance_settings'] = array(
+		$this->options['axle_agent_approvals_settings'] = array(
 			'rate_limit' => 0,
 			'defaults'   => array(
 				'write'       => 'require_approval',
@@ -99,7 +99,7 @@ final class PolicyTest extends AgentTestCase {
 
 	public function test_the_default_rules_filter_changes_the_defaults(): void {
 		$this->no_rate_limit();
-		Filters\expectApplied( 'agent_governance_default_rules' )->once()->andReturn(
+		Filters\expectApplied( 'axle_agent_approvals_default_rules' )->once()->andReturn(
 			array(
 				'write'    => 'deny',
 				'readonly' => 'maybe',
@@ -110,6 +110,8 @@ final class PolicyTest extends AgentTestCase {
 	}
 
 	public function test_an_agent_cannot_switch_the_plugin_off_without_a_person(): void {
+		// The folder the plugin is installed in, and its main file: axle-agent-approvals/axle-agent-approvals.
+		$route = '/wp/v2/plugins/' . basename( dirname( \AryanX\Axle\AgentApprovals\PLUGIN_FILE ) ) . '/axle-agent-approvals';
 		$this->rules(
 			array(
 				array(
@@ -121,19 +123,19 @@ final class PolicyTest extends AgentTestCase {
 		);
 
 		foreach ( array( 'POST' => 'write', 'PUT' => 'write', 'DELETE' => 'destructive' ) as $method => $kind ) {
-			$decision = $this->policy->decide( $this->call( '/wp/v2/plugins/agent-governance/agent-governance', $kind, $method ), $this->agent() );
+			$decision = $this->policy->decide( $this->call( $route, $kind, $method ), $this->agent() );
 			$this->assertSame( Settings::REQUIRE_APPROVAL, $decision['action'], $method . ' waits for a person, whatever the rules say.' );
 			$this->assertSame( 'self', $decision['reason'] );
 		}
 
-		$this->assertSame( Settings::REQUIRE_APPROVAL, $this->policy->decide( $this->call( '/wp/v2/plugins/agent-governance%2Fagent-governance', 'write' ), $this->agent() )['action'], 'An encoded slash is the same plugin.' );
-		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( '/wp/v2/plugins/agent-governance/agent-governance', 'readonly', 'GET' ), $this->agent() )['action'], 'Reading its status is fine.' );
+		$this->assertSame( Settings::REQUIRE_APPROVAL, $this->policy->decide( $this->call( str_replace( '/axle-agent-approvals', '%2Faxle-agent-approvals', $route ), 'write' ), $this->agent() )['action'], 'An encoded slash is the same plugin.' );
+		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( $route, 'readonly', 'GET' ), $this->agent() )['action'], 'Reading its status is fine.' );
 		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( '/wp/v2/plugins/hello-dolly/hello', 'write' ), $this->agent() )['action'], 'Other plugins follow the rules.' );
-		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( 'agent-governance/agent-governance', 'write' ), $this->agent() )['action'], 'Only the REST plugins endpoint.' );
+		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( 'axle-agent-approvals/axle-agent-approvals', 'write' ), $this->agent() )['action'], 'Only the REST plugins endpoint.' );
 	}
 
 	public function test_the_pause_refuses_writes_but_not_reads(): void {
-		$this->options['agent_governance_settings'] = array(
+		$this->options['axle_agent_approvals_settings'] = array(
 			'paused'     => true,
 			'rate_limit' => 0,
 		);
@@ -146,8 +148,8 @@ final class PolicyTest extends AgentTestCase {
 	}
 
 	public function test_the_policy_filter_cannot_let_a_write_through_a_pause(): void {
-		$this->options['agent_governance_settings'] = array( 'paused' => true );
-		Filters\expectApplied( 'agent_governance_policy' )->once()->andReturn(
+		$this->options['axle_agent_approvals_settings'] = array( 'paused' => true );
+		Filters\expectApplied( 'axle_agent_approvals_policy' )->once()->andReturn(
 			array(
 				'action' => 'allow',
 				'reason' => 'custom',
@@ -161,7 +163,7 @@ final class PolicyTest extends AgentTestCase {
 	}
 
 	public function test_the_rate_limit_counts_recent_calls(): void {
-		$this->options['agent_governance_settings'] = array( 'rate_limit' => 3 );
+		$this->options['axle_agent_approvals_settings'] = array( 'rate_limit' => 3 );
 		$this->wpdb->returns['get_var'][]           = 3;
 
 		$decision = $this->policy->decide( $this->call( 'my/read', 'readonly' ), $this->agent() );
@@ -172,14 +174,14 @@ final class PolicyTest extends AgentTestCase {
 	}
 
 	public function test_under_the_rate_limit_calls_go_on(): void {
-		$this->options['agent_governance_settings'] = array( 'rate_limit' => 3 );
+		$this->options['axle_agent_approvals_settings'] = array( 'rate_limit' => 3 );
 		$this->wpdb->returns['get_var'][]           = 2;
 
 		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( 'my/read', 'readonly' ), $this->agent() )['action'] );
 	}
 
 	public function test_the_rate_limit_filter_turns_it_off_per_agent(): void {
-		Filters\expectApplied( 'agent_governance_rate_limit' )->once()->with( 60, 'app:aaaa-1111' )->andReturn( 0 );
+		Filters\expectApplied( 'axle_agent_approvals_rate_limit' )->once()->with( 60, 'app:aaaa-1111' )->andReturn( 0 );
 
 		$this->assertSame( Settings::ALLOW, $this->policy->decide( $this->call( 'my/read', 'readonly' ), $this->agent() )['action'] );
 		$this->assertSame( array(), $this->wpdb->queries, 'No count is read without a limit.' );
@@ -300,7 +302,7 @@ final class PolicyTest extends AgentTestCase {
 
 	public function test_the_rules_filter_adds_rules_in_code(): void {
 		$this->no_rate_limit();
-		Filters\expectApplied( 'agent_governance_rules' )->once()->andReturnUsing(
+		Filters\expectApplied( 'axle_agent_approvals_rules' )->once()->andReturnUsing(
 			static function ( array $rules ) {
 				$rules[] = array(
 					'scope'   => 'role',
@@ -320,7 +322,7 @@ final class PolicyTest extends AgentTestCase {
 
 	public function test_the_policy_filter_has_the_last_word(): void {
 		$this->no_rate_limit();
-		Filters\expectApplied( 'agent_governance_policy' )->once()->with(
+		Filters\expectApplied( 'axle_agent_approvals_policy' )->once()->with(
 			Mockery::on(
 				static function ( $decision ) {
 					return 'allow' === $decision['action'] && 'default' === $decision['reason'];
@@ -343,13 +345,13 @@ final class PolicyTest extends AgentTestCase {
 
 	public function test_an_invalid_policy_filter_result_is_ignored(): void {
 		$this->no_rate_limit();
-		Filters\expectApplied( 'agent_governance_policy' )->once()->andReturn( array( 'action' => 'yolo' ) );
+		Filters\expectApplied( 'axle_agent_approvals_policy' )->once()->andReturn( array( 'action' => 'yolo' ) );
 
 		$this->assertSame( Settings::REQUIRE_APPROVAL, $this->policy->decide( $this->call( 'my/delete', 'destructive' ), $this->agent() )['action'] );
 	}
 
 	public function test_an_unknown_kind_counts_as_a_write(): void {
-		$this->options['agent_governance_settings'] = array(
+		$this->options['axle_agent_approvals_settings'] = array(
 			'rate_limit' => 0,
 			'defaults'   => array( 'write' => 'deny' ),
 		);

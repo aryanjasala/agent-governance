@@ -2,13 +2,13 @@
 /**
  * Tests for approving, rejecting, running and expiring held requests.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Approvals;
-use AryanX\Axle\AgentGovernance\Requests;
+use AryanX\Axle\AgentApprovals\Approvals;
+use AryanX\Axle\AgentApprovals\Requests;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 use Mockery;
@@ -60,8 +60,8 @@ final class ApprovalsTest extends AgentTestCase {
 			}
 		);
 		$this->rows( $this->request_row(), $this->request_row( array( 'status' => Requests::EXECUTED ) ) );
-		Actions\expectDone( 'agent_governance_request_approved' )->once()->with( Mockery::on( static function ( $r ) { return Requests::APPROVED === $r['status']; } ), 1 ); // phpcs:ignore
-		Actions\expectDone( 'agent_governance_request_executed' )->once()->with( Mockery::type( 'array' ), array( 'deleted' => 5 ) );
+		Actions\expectDone( 'axle_agent_approvals_request_approved' )->once()->with( Mockery::on( static function ( $r ) { return Requests::APPROVED === $r['status']; } ), 1 ); // phpcs:ignore
+		Actions\expectDone( 'axle_agent_approvals_request_executed' )->once()->with( Mockery::type( 'array' ), array( 'deleted' => 5 ) );
 
 		$result = $this->approvals->approve( 7, 1 );
 
@@ -101,7 +101,7 @@ final class ApprovalsTest extends AgentTestCase {
 
 		$result = ( new Approvals( $this->requests, $this->context ) )->execute( $this->request_row() );
 
-		$this->assertSame( 'agent_governance_ability_missing', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_ability_missing', $result->get_error_code() );
 	}
 
 	public function test_an_exception_becomes_an_error(): void {
@@ -159,7 +159,7 @@ final class ApprovalsTest extends AgentTestCase {
 
 	public function test_rejecting_stores_the_reason(): void {
 		$this->rows( $this->request_row(), $this->request_row( array( 'status' => Requests::REJECTED, 'reason' => 'Wrong post.' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
-		Actions\expectDone( 'agent_governance_request_rejected' )->once()->with( Mockery::type( 'array' ), 1, 'Wrong post.' );
+		Actions\expectDone( 'axle_agent_approvals_request_rejected' )->once()->with( Mockery::type( 'array' ), 1, 'Wrong post.' );
 
 		$result = $this->approvals->reject( 7, 1, ' Wrong post. ' );
 
@@ -171,38 +171,38 @@ final class ApprovalsTest extends AgentTestCase {
 
 	public function test_only_pending_requests_can_be_decided(): void {
 		$this->rows( $this->request_row( array( 'status' => Requests::REJECTED ) ) );
-		$this->assertSame( 'agent_governance_already_decided', $this->approvals->approve( 7, 1 )->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_already_decided', $this->approvals->approve( 7, 1 )->get_error_code() );
 
-		$this->assertSame( 'agent_governance_not_found', $this->approvals->reject( 99, 1 )->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_not_found', $this->approvals->reject( 99, 1 )->get_error_code() );
 	}
 
 	public function test_a_request_someone_else_decided_first_is_refused(): void {
 		$this->rows( $this->request_row() );
 		$this->wpdb->update_result = 0;
 
-		$this->assertSame( 'agent_governance_already_decided', $this->approvals->approve( 7, 1 )->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_already_decided', $this->approvals->approve( 7, 1 )->get_error_code() );
 	}
 
 	public function test_an_overdue_request_expires_instead(): void {
 		$this->rows( $this->request_row( array( 'created' => gmdate( 'Y-m-d H:i:s', time() - 2 * DAY_IN_SECONDS ) ) ) );
-		Actions\expectDone( 'agent_governance_request_expired' )->once();
+		Actions\expectDone( 'axle_agent_approvals_request_expired' )->once();
 
 		$error = $this->approvals->approve( 7, 1 );
 
-		$this->assertSame( 'agent_governance_expired', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_expired', $error->get_error_code() );
 		$this->assertSame( Requests::EXPIRED, $this->wpdb->updated[0]['data']['status'] );
 	}
 
 	public function test_expire_overdue_expires_each_one(): void {
 		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 1 ) ), $this->request_row( array( 'id' => 2 ) ) );
-		Actions\expectDone( 'agent_governance_request_expired' )->twice();
+		Actions\expectDone( 'axle_agent_approvals_request_expired' )->twice();
 
 		$this->assertSame( 2, $this->approvals->expire_overdue() );
 	}
 
 	public function test_an_already_decided_request_does_not_expire(): void {
 		$this->wpdb->update_result = 0;
-		Actions\expectDone( 'agent_governance_request_expired' )->never();
+		Actions\expectDone( 'axle_agent_approvals_request_expired' )->never();
 
 		$this->assertFalse( $this->approvals->expire( $this->request_row() ) );
 	}
@@ -211,12 +211,12 @@ final class ApprovalsTest extends AgentTestCase {
 		\WP_Application_Passwords::$items = array();
 		Functions\when( 'wp_get_ability' )->justReturn( null );
 		$this->rows( $this->request_row() );
-		Actions\expectDone( 'agent_governance_request_approved' )->never();
-		Actions\expectDone( 'agent_governance_request_expired' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'string' ) );
+		Actions\expectDone( 'axle_agent_approvals_request_approved' )->never();
+		Actions\expectDone( 'axle_agent_approvals_request_expired' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'string' ) );
 
 		$result = $this->approvals->approve( 7, 1 );
 
-		$this->assertSame( 'agent_governance_credential_revoked', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_credential_revoked', $result->get_error_code() );
 		$this->assertSame( 410, $result->get_error_data()['status'] );
 		$expired = $this->updates_with( 'reason' )[0]['data'];
 		$this->assertSame( Requests::EXPIRED, $expired['status'], 'The request ends, it does not wait for another click.' );
@@ -230,14 +230,14 @@ final class ApprovalsTest extends AgentTestCase {
 		);
 		$this->rows( $this->request_row() );
 
-		$this->assertSame( 'agent_governance_credential_revoked', $this->approvals->approve( 7, 1 )->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_credential_revoked', $this->approvals->approve( 7, 1 )->get_error_code() );
 	}
 
 	public function test_a_deleted_user_stops_an_approved_call(): void {
 		unset( $this->users[2] );
 		$this->rows( $this->request_row() );
 
-		$this->assertSame( 'agent_governance_user_gone', $this->approvals->approve( 7, 1 )->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_user_gone', $this->approvals->approve( 7, 1 )->get_error_code() );
 	}
 
 	public function test_the_password_is_checked_again_right_before_the_call_runs(): void {
@@ -250,7 +250,7 @@ final class ApprovalsTest extends AgentTestCase {
 
 		$result = $this->approvals->execute( $this->request_row() );
 
-		$this->assertSame( 'agent_governance_credential_revoked', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_credential_revoked', $result->get_error_code() );
 		$this->assertSame( 1, $this->user_id, 'Nobody was switched to.' );
 	}
 

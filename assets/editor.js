@@ -9,9 +9,9 @@
  *
  * JS hooks (wp.hooks):
  *
- * - filter agentGovernance.editorPanelTitle ( title ): the panel's heading.
- * - action agentGovernance.changeUndone ( postId, action ): a change was undone.
- * - action agentGovernance.requestDecided ( requestId, decision ): a request was approved or rejected.
+ * - filter axleAgentApprovals.editorPanelTitle ( title ): the panel's heading.
+ * - action axleAgentApprovals.changeUndone ( postId, action ): a change was undone.
+ * - action axleAgentApprovals.requestDecided ( requestId, decision ): a request was approved or rejected.
  */
 ( function ( wp ) {
 	'use strict';
@@ -30,7 +30,7 @@
 	const Button = components.Button;
 	const Spinner = components.Spinner;
 	const Panel = ( wp.editor && wp.editor.PluginDocumentSettingPanel ) || ( wp.editPost && wp.editPost.PluginDocumentSettingPanel );
-	const config = window.agentGovernanceEditor || {};
+	const config = window.axleAgentApprovalsEditor || {};
 
 	if ( ! Panel || ! config.ajaxUrl || ! config.actions ) {
 		return;
@@ -58,19 +58,19 @@
 	function Diff( props ) {
 		return el(
 			'div',
-			{ className: 'agent-governance-editor-diff' },
-			el( 'strong', { className: 'agent-governance-editor-diff__field' }, props.field ),
+			{ className: 'axle-agent-approvals-editor-diff' },
+			el( 'strong', { className: 'axle-agent-approvals-editor-diff__field' }, props.field ),
 			el(
 				'div',
-				{ className: 'agent-governance-editor-diff__side agent-governance-editor-diff__side--before' },
-				el( 'span', { className: 'agent-governance-editor-diff__label' }, __( 'Before', 'agent-governance' ) ),
-				el( 'div', { className: 'agent-governance-editor-diff__text', dir: 'auto' }, props.before || __( '(empty)', 'agent-governance' ) )
+				{ className: 'axle-agent-approvals-editor-diff__side axle-agent-approvals-editor-diff__side--before' },
+				el( 'span', { className: 'axle-agent-approvals-editor-diff__label' }, __( 'Before', 'axle-agent-approvals' ) ),
+				el( 'div', { className: 'axle-agent-approvals-editor-diff__text', dir: 'auto' }, props.before || __( '(empty)', 'axle-agent-approvals' ) )
 			),
 			el(
 				'div',
-				{ className: 'agent-governance-editor-diff__side agent-governance-editor-diff__side--after' },
-				el( 'span', { className: 'agent-governance-editor-diff__label' }, __( 'After', 'agent-governance' ) ),
-				el( 'div', { className: 'agent-governance-editor-diff__text', dir: 'auto' }, props.after || __( '(empty)', 'agent-governance' ) )
+				{ className: 'axle-agent-approvals-editor-diff__side axle-agent-approvals-editor-diff__side--after' },
+				el( 'span', { className: 'axle-agent-approvals-editor-diff__label' }, __( 'After', 'axle-agent-approvals' ) ),
+				el( 'div', { className: 'axle-agent-approvals-editor-diff__text', dir: 'auto' }, props.after || __( '(empty)', 'axle-agent-approvals' ) )
 			)
 		);
 	}
@@ -78,7 +78,7 @@
 	function Fields( props ) {
 		return el(
 			'div',
-			{ className: 'agent-governance-editor-fields' },
+			{ className: 'axle-agent-approvals-editor-fields' },
 			props.fields.map( function ( f, i ) {
 				return el( Diff, { key: i, field: f.field, before: f.before, after: f.after } );
 			} )
@@ -86,7 +86,7 @@
 	}
 
 	function errorText( error ) {
-		return ( error && error.message ) || __( 'That did not work.', 'agent-governance' );
+		return ( error && error.message ) || __( 'That did not work.', 'axle-agent-approvals' );
 	}
 
 	/** The latest change by an agent, with View changes and Undo. */
@@ -106,15 +106,15 @@
 				function ( result ) {
 					busy[ 1 ]( false );
 					confirm[ 1 ]( false );
-					speak( __( 'The change was undone. Reload the editor to see the post as it is now.', 'agent-governance' ) );
+					speak( __( 'The change was undone. Reload the editor to see the post as it is now.', 'axle-agent-approvals' ) );
 					if ( wp.hooks ) {
-						wp.hooks.doAction( 'agentGovernance.changeUndone', props.postId, result.action );
+						wp.hooks.doAction( 'axleAgentApprovals.changeUndone', props.postId, result.action );
 					}
 					props.onDone( true );
 				},
 				function ( e ) {
 					busy[ 1 ]( false );
-					if ( e && 'agent_governance_edited_since' === e.code ) {
+					if ( e && 'axle_agent_approvals_edited_since' === e.code ) {
 						stale[ 1 ]( true );
 						return;
 					}
@@ -126,28 +126,28 @@
 
 		const heading = 'created' === change.action
 			/* translators: 1: agent name, 2: time such as "2 hours ago". */
-			? sprintf( __( '%1$s created this post %2$s.', 'agent-governance' ), change.agent, change.ago )
+			? sprintf( __( '%1$s created this post %2$s.', 'axle-agent-approvals' ), change.agent, change.ago )
 			/* translators: 1: agent name, 2: time such as "2 hours ago". */
-			: sprintf( __( '%1$s changed this %2$s.', 'agent-governance' ), change.agent, change.ago );
+			: sprintf( __( '%1$s changed this %2$s.', 'axle-agent-approvals' ), change.agent, change.ago );
 
 		if ( change.undone ) {
 			return el(
 				'div',
-				{ className: 'agent-governance-editor-change' },
+				{ className: 'axle-agent-approvals-editor-change' },
 				/* translators: 1: agent name, 2: time such as "2 hours ago". */
-				el( 'p', null, sprintf( __( 'The change by %1$s was undone %2$s. Reload the editor if it still shows the old version.', 'agent-governance' ), change.agent, change.undone_ago ) )
+				el( 'p', null, sprintf( __( 'The change by %1$s was undone %2$s. Reload the editor if it still shows the old version.', 'axle-agent-approvals' ), change.agent, change.undone_ago ) )
 			);
 		}
 
 		return el(
 			'div',
-			{ className: 'agent-governance-editor-change' },
-			el( 'p', { className: 'agent-governance-editor-change__line' }, heading ),
+			{ className: 'axle-agent-approvals-editor-change' },
+			el( 'p', { className: 'axle-agent-approvals-editor-change__line' }, heading ),
 			change.edited_since || stale[ 0 ]
 				? el(
 					'div',
-					{ className: 'agent-governance-editor-warning', role: 'note' },
-					__( 'Somebody saved this post after the agent changed it. Undoing now would also remove their changes. What the post is now stays in its revisions.', 'agent-governance' )
+					{ className: 'axle-agent-approvals-editor-warning', role: 'note' },
+					__( 'Somebody saved this post after the agent changed it. Undoing now would also remove their changes. What the post is now stays in its revisions.', 'axle-agent-approvals' )
 				)
 				: null,
 			change.fields.length || 'created' === change.action
@@ -163,31 +163,31 @@
 								view[ 1 ]( ! view[ 0 ] );
 							},
 						},
-						view[ 0 ] ? __( 'Hide changes', 'agent-governance' ) : __( 'View changes', 'agent-governance' )
+						view[ 0 ] ? __( 'Hide changes', 'axle-agent-approvals' ) : __( 'View changes', 'axle-agent-approvals' )
 					),
 					view[ 0 ]
 						? 'created' === change.action
-							? el( 'p', { className: 'agent-governance-editor-note' }, __( 'The agent created this post. Undo moves it to the trash.', 'agent-governance' ) )
+							? el( 'p', { className: 'axle-agent-approvals-editor-note' }, __( 'The agent created this post. Undo moves it to the trash.', 'axle-agent-approvals' ) )
 							: el( Fields, { fields: change.fields } )
 						: null
 				)
 				: null,
-			change.note ? el( 'p', { className: 'agent-governance-editor-note' }, change.note ) : null,
-			error[ 0 ] ? el( 'p', { className: 'agent-governance-editor-error', role: 'alert' }, error[ 0 ] ) : null,
+			change.note ? el( 'p', { className: 'axle-agent-approvals-editor-note' }, change.note ) : null,
+			error[ 0 ] ? el( 'p', { className: 'axle-agent-approvals-editor-error', role: 'alert' }, error[ 0 ] ) : null,
 			change.can_undo
 				? el(
 					'div',
-					{ className: 'agent-governance-editor-actions' },
+					{ className: 'axle-agent-approvals-editor-actions' },
 					dirty
-						? el( 'p', { className: 'agent-governance-editor-note' }, __( 'Save your changes first. Undoing while the editor holds unsaved edits would let the next save bring the agent’s version back.', 'agent-governance' ) )
+						? el( 'p', { className: 'axle-agent-approvals-editor-note' }, __( 'Save your changes first. Undoing while the editor holds unsaved edits would let the next save bring the agent’s version back.', 'axle-agent-approvals' ) )
 						: null,
 					confirm[ 0 ] || stale[ 0 ] || change.edited_since
 						? el(
 							'div',
-							{ className: 'agent-governance-editor-confirm', role: 'group', 'aria-label': __( 'Confirm undo', 'agent-governance' ) },
+							{ className: 'axle-agent-approvals-editor-confirm', role: 'group', 'aria-label': __( 'Confirm undo', 'axle-agent-approvals' ) },
 							el( 'p', null, 'created' === change.action
-								? __( 'Move this post to the trash?', 'agent-governance' )
-								: __( 'Put this post back as it was before the agent changed it?', 'agent-governance' ) ),
+								? __( 'Move this post to the trash?', 'axle-agent-approvals' )
+								: __( 'Put this post back as it was before the agent changed it?', 'axle-agent-approvals' ) ),
 							el(
 								Button,
 								{
@@ -199,7 +199,7 @@
 										undo( change.edited_since || stale[ 0 ] );
 									},
 								},
-								change.edited_since || stale[ 0 ] ? __( 'Undo anyway', 'agent-governance' ) : __( 'Undo this change', 'agent-governance' )
+								change.edited_since || stale[ 0 ] ? __( 'Undo anyway', 'axle-agent-approvals' ) : __( 'Undo this change', 'axle-agent-approvals' )
 							),
 							el(
 								Button,
@@ -211,7 +211,7 @@
 										stale[ 1 ]( false );
 									},
 								},
-								__( 'Cancel', 'agent-governance' )
+								__( 'Cancel', 'axle-agent-approvals' )
 							)
 						)
 						: el(
@@ -223,7 +223,7 @@
 									confirm[ 1 ]( true );
 								},
 							},
-							__( 'Undo this change', 'agent-governance' )
+							__( 'Undo this change', 'axle-agent-approvals' )
 						)
 				)
 				: null
@@ -246,9 +246,9 @@
 				function ( result ) {
 					busy[ 1 ]( false );
 					mode[ 1 ]( '' );
-					speak( 'approve' === decision ? __( 'Approved. The call ran. Reload the editor to see the change.', 'agent-governance' ) : __( 'Rejected. The agent will see your reason.', 'agent-governance' ) );
+					speak( 'approve' === decision ? __( 'Approved. The call ran. Reload the editor to see the change.', 'axle-agent-approvals' ) : __( 'Rejected. The agent will see your reason.', 'axle-agent-approvals' ) );
 					if ( wp.hooks ) {
-						wp.hooks.doAction( 'agentGovernance.requestDecided', request.id, decision );
+						wp.hooks.doAction( 'axleAgentApprovals.requestDecided', request.id, decision );
 					}
 					props.onDone( 'approve' === decision, result );
 				},
@@ -262,31 +262,31 @@
 
 		return el(
 			'div',
-			{ className: 'agent-governance-editor-held' },
+			{ className: 'axle-agent-approvals-editor-held' },
 			/* translators: 1: agent name, 2: time such as "2 hours ago". */
-			el( 'p', { className: 'agent-governance-editor-change__line' }, sprintf( __( '%1$s asked to change this post %2$s. It waits for approval.', 'agent-governance' ), request.agent, request.ago ) ),
+			el( 'p', { className: 'axle-agent-approvals-editor-change__line' }, sprintf( __( '%1$s asked to change this post %2$s. It waits for approval.', 'axle-agent-approvals' ), request.agent, request.ago ) ),
 			request.summary ? el( 'p', null, request.summary ) : null,
 			request.fields.length ? el( Fields, { fields: request.fields } ) : null,
-			el( 'p', null, el( 'a', { href: request.url }, __( 'Open the full request', 'agent-governance' ) ) ),
-			error[ 0 ] ? el( 'p', { className: 'agent-governance-editor-error', role: 'alert' }, error[ 0 ] ) : null,
+			el( 'p', null, el( 'a', { href: request.url }, __( 'Open the full request', 'axle-agent-approvals' ) ) ),
+			error[ 0 ] ? el( 'p', { className: 'axle-agent-approvals-editor-error', role: 'alert' }, error[ 0 ] ) : null,
 			dirty
-				? el( 'p', { className: 'agent-governance-editor-note' }, __( 'Save your changes first. Approving changes this post, and the next save would overwrite it.', 'agent-governance' ) )
+				? el( 'p', { className: 'axle-agent-approvals-editor-note' }, __( 'Save your changes first. Approving changes this post, and the next save would overwrite it.', 'axle-agent-approvals' ) )
 				: null,
 			'approve' === mode[ 0 ]
 				? el(
 					'div',
-					{ className: 'agent-governance-editor-confirm', role: 'group', 'aria-label': __( 'Confirm approval', 'agent-governance' ) },
-					el( 'p', null, __( 'Approving runs the call now, as the user the agent signed in as. It cannot be undone from here.', 'agent-governance' ) ),
-					el( Button, { variant: 'primary', isBusy: busy[ 0 ], disabled: busy[ 0 ] || dirty, onClick: function () { decide( 'approve' ); } }, __( 'Approve and run', 'agent-governance' ) ),
-					el( Button, { variant: 'tertiary', disabled: busy[ 0 ], onClick: function () { mode[ 1 ]( '' ); } }, __( 'Cancel', 'agent-governance' ) )
+					{ className: 'axle-agent-approvals-editor-confirm', role: 'group', 'aria-label': __( 'Confirm approval', 'axle-agent-approvals' ) },
+					el( 'p', null, __( 'Approving runs the call now, as the user the agent signed in as. It cannot be undone from here.', 'axle-agent-approvals' ) ),
+					el( Button, { variant: 'primary', isBusy: busy[ 0 ], disabled: busy[ 0 ] || dirty, onClick: function () { decide( 'approve' ); } }, __( 'Approve and run', 'axle-agent-approvals' ) ),
+					el( Button, { variant: 'tertiary', disabled: busy[ 0 ], onClick: function () { mode[ 1 ]( '' ); } }, __( 'Cancel', 'axle-agent-approvals' ) )
 				)
 				: 'reject' === mode[ 0 ]
 					? el(
 						'div',
-						{ className: 'agent-governance-editor-confirm', role: 'group', 'aria-label': __( 'Confirm rejection', 'agent-governance' ) },
-						el( 'label', { htmlFor: 'agent-governance-editor-reason-' + request.id }, __( 'Reason, shown to the agent', 'agent-governance' ) ),
+						{ className: 'axle-agent-approvals-editor-confirm', role: 'group', 'aria-label': __( 'Confirm rejection', 'axle-agent-approvals' ) },
+						el( 'label', { htmlFor: 'axle-agent-approvals-editor-reason-' + request.id }, __( 'Reason, shown to the agent', 'axle-agent-approvals' ) ),
 						el( 'textarea', {
-							id: 'agent-governance-editor-reason-' + request.id,
+							id: 'axle-agent-approvals-editor-reason-' + request.id,
 							className: 'components-textarea-control__input',
 							rows: 3,
 							value: reason[ 0 ],
@@ -294,14 +294,14 @@
 								reason[ 1 ]( e.target.value );
 							},
 						} ),
-						el( Button, { variant: 'primary', isDestructive: true, isBusy: busy[ 0 ], disabled: busy[ 0 ], onClick: function () { decide( 'reject' ); } }, __( 'Reject this call', 'agent-governance' ) ),
-						el( Button, { variant: 'tertiary', disabled: busy[ 0 ], onClick: function () { mode[ 1 ]( '' ); } }, __( 'Cancel', 'agent-governance' ) )
+						el( Button, { variant: 'primary', isDestructive: true, isBusy: busy[ 0 ], disabled: busy[ 0 ], onClick: function () { decide( 'reject' ); } }, __( 'Reject this call', 'axle-agent-approvals' ) ),
+						el( Button, { variant: 'tertiary', disabled: busy[ 0 ], onClick: function () { mode[ 1 ]( '' ); } }, __( 'Cancel', 'axle-agent-approvals' ) )
 					)
 					: el(
 						'div',
-						{ className: 'agent-governance-editor-actions' },
-						el( Button, { variant: 'primary', disabled: dirty, onClick: function () { mode[ 1 ]( 'approve' ); } }, __( 'Approve', 'agent-governance' ) ),
-						el( Button, { variant: 'secondary', isDestructive: true, onClick: function () { mode[ 1 ]( 'reject' ); } }, __( 'Reject', 'agent-governance' ) )
+						{ className: 'axle-agent-approvals-editor-actions' },
+						el( Button, { variant: 'primary', disabled: dirty, onClick: function () { mode[ 1 ]( 'approve' ); } }, __( 'Approve', 'axle-agent-approvals' ) ),
+						el( Button, { variant: 'secondary', isDestructive: true, onClick: function () { mode[ 1 ]( 'reject' ); } }, __( 'Reject', 'axle-agent-approvals' ) )
 					)
 		);
 	}
@@ -341,7 +341,7 @@
 					return;
 				}
 				const editor = wp.data.select( 'core/editor' );
-				const name = 'agent-governance/agent-governance';
+				const name = 'axle-agent-approvals/axle-agent-approvals';
 				if ( editor && editor.isEditorPanelOpened && ! editor.isEditorPanelOpened( name ) ) {
 					wp.data.dispatch( 'core/editor' ).toggleEditorPanelOpened( name );
 				}
@@ -362,15 +362,15 @@
 						'info',
 						'created' === change.action
 							/* translators: 1: agent name, 2: time such as "2 hours ago". */
-							? sprintf( __( '%1$s created this post %2$s.', 'agent-governance' ), change.agent, change.ago )
+							? sprintf( __( '%1$s created this post %2$s.', 'axle-agent-approvals' ), change.agent, change.ago )
 							/* translators: 1: agent name, 2: time such as "2 hours ago". */
-							: sprintf( __( '%1$s changed this %2$s.', 'agent-governance' ), change.agent, change.ago ),
+							: sprintf( __( '%1$s changed this %2$s.', 'axle-agent-approvals' ), change.agent, change.ago ),
 						{
-							id: 'agent-governance-change',
+							id: 'axle-agent-approvals-change',
 							isDismissible: true,
 							actions: [
 								{
-									label: __( 'View changes', 'agent-governance' ),
+									label: __( 'View changes', 'axle-agent-approvals' ),
 									onClick: function () {
 										const post = wp.data.dispatch( 'core/edit-post' );
 										if ( post && post.openGeneralSidebar ) {
@@ -385,13 +385,13 @@
 				if ( state[ 0 ].requests.length ) {
 					notices.createNotice(
 						'warning',
-						__( 'A request to change this post is waiting for approval.', 'agent-governance' ),
+						__( 'A request to change this post is waiting for approval.', 'axle-agent-approvals' ),
 						{
-							id: 'agent-governance-held',
+							id: 'axle-agent-approvals-held',
 							isDismissible: true,
 							actions: [
 								{
-									label: __( 'Review it', 'agent-governance' ),
+									label: __( 'Review it', 'axle-agent-approvals' ),
 									onClick: function () {
 										const post = wp.data.dispatch( 'core/edit-post' );
 										if ( post && post.openGeneralSidebar ) {
@@ -411,11 +411,11 @@
 			return null;
 		}
 
-		const title = wp.hooks ? wp.hooks.applyFilters( 'agentGovernance.editorPanelTitle', __( 'Agent changes', 'agent-governance' ) ) : __( 'Agent changes', 'agent-governance' );
+		const title = wp.hooks ? wp.hooks.applyFilters( 'axleAgentApprovals.editorPanelTitle', __( 'Agent changes', 'axle-agent-approvals' ) ) : __( 'Agent changes', 'axle-agent-approvals' );
 
 		return el(
 			Panel,
-			{ name: 'agent-governance', title: title, className: 'agent-governance-editor-panel', initialOpen: true },
+			{ name: 'axle-agent-approvals', title: title, className: 'axle-agent-approvals-editor-panel', initialOpen: true },
 			state[ 0 ].requests.map( function ( request ) {
 				return el( Held, {
 					key: request.id,
@@ -443,7 +443,7 @@
 			reload[ 0 ]
 				? el(
 					'p',
-					{ className: 'agent-governance-editor-reload' },
+					{ className: 'axle-agent-approvals-editor-reload' },
 					el(
 						Button,
 						{
@@ -452,12 +452,12 @@
 								window.location.reload();
 							},
 						},
-						__( 'Reload the editor', 'agent-governance' )
+						__( 'Reload the editor', 'axle-agent-approvals' )
 					)
 				)
 				: null
 		);
 	}
 
-	wp.plugins.registerPlugin( 'agent-governance', { render: AgentChangesPanel } );
+	wp.plugins.registerPlugin( 'axle-agent-approvals', { render: AgentChangesPanel } );
 }( window.wp ) );

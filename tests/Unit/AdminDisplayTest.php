@@ -3,16 +3,16 @@
  * Tests for what the screens show: labels instead of raw values, the menu
  * label, the status filter and the preview copy.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Admin\ActivityView;
-use AryanX\Axle\AgentGovernance\Admin\Display;
-use AryanX\Axle\AgentGovernance\Admin\Page;
-use AryanX\Axle\AgentGovernance\Admin\RequestsView;
-use AryanX\Axle\AgentGovernance\Admin\SessionsView;
+use AryanX\Axle\AgentApprovals\Admin\ActivityView;
+use AryanX\Axle\AgentApprovals\Admin\Display;
+use AryanX\Axle\AgentApprovals\Admin\Page;
+use AryanX\Axle\AgentApprovals\Admin\RequestsView;
+use AryanX\Axle\AgentApprovals\Admin\SessionsView;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 
@@ -37,13 +37,13 @@ final class AdminDisplayTest extends AgentTestCase {
 		$this->assertSame( 'My agent', Display::via( 'my-agent' ) );
 		$this->assertSame( '', Display::via( '' ) );
 
-		Filters\expectApplied( 'agent_governance_via_labels' )->once()->andReturn( array( 'mcp' => 'Claude over MCP' ) );
+		Filters\expectApplied( 'axle_agent_approvals_via_labels' )->once()->andReturn( array( 'mcp' => 'Claude over MCP' ) );
 		$this->assertSame( 'Claude over MCP', Display::via( 'mcp' ) );
 	}
 
 	public function test_result_codes_are_shown_in_words(): void {
 		$this->assertSame( 'OK', Display::result( 'ok' ) );
-		$this->assertSame( 'Waiting for approval', Display::result( 'agent_governance_pending' ) );
+		$this->assertSame( 'Waiting for approval', Display::result( 'axle_agent_approvals_pending' ) );
 		$this->assertSame( 'Refused: the site is frozen', Display::result( 'axle_read_only_mode' ) );
 		$this->assertSame( 'Refused: the site is frozen', Display::result( 'site_read_only_mode' ) );
 		$this->assertSame( 'HTTP 404', Display::result( 'http_404' ) );
@@ -52,14 +52,14 @@ final class AdminDisplayTest extends AgentTestCase {
 		$this->assertSame( 'OK', Display::result_html( 'ok' ) );
 		$this->assertSame( '<code dir="ltr">my_plugin_error</code>', Display::result_html( 'my_plugin_error' ), 'Unknown codes stay readable as code.' );
 
-		Filters\expectApplied( 'agent_governance_result_labels' )->once()->andReturn( array( 'my_plugin_error' => 'The shop is closed' ) );
+		Filters\expectApplied( 'axle_agent_approvals_result_labels' )->once()->andReturn( array( 'my_plugin_error' => 'The shop is closed' ) );
 		$this->assertSame( 'The shop is closed', Display::result( 'my_plugin_error' ) );
 	}
 
 	public function test_a_refusal_shows_who_refused(): void {
 		$this->assertSame( 'Axle Read-Only Mode freeze', Display::reason( 'axle_read_only_mode' ) );
 		$this->assertSame( 'Axle Read-Only Mode freeze', Display::reason( 'site_read_only_mode' ) );
-		$this->assertSame( 'Over the rate limit', Display::reason( 'agent_governance_rate_limited' ) );
+		$this->assertSame( 'Over the rate limit', Display::reason( 'axle_agent_approvals_rate_limited' ) );
 		$this->assertStringContainsString( '>Refused<', Display::badge( 'refused' ) );
 		$this->assertSame( 'Executed', Display::outcome( 'executed' ) );
 	}
@@ -72,17 +72,17 @@ final class AdminDisplayTest extends AgentTestCase {
 	}
 
 	public function test_json_and_targets_are_marked_left_to_right(): void {
-		$this->assertStringContainsString( '<pre class="agent-governance-json" dir="ltr">', Display::json( '{"a":1}' ) );
+		$this->assertStringContainsString( '<pre class="axle-agent-approvals-json" dir="ltr">', Display::json( '{"a":1}' ) );
 		$this->assertStringContainsString( '<code dir="ltr">', Display::call( array( 'method' => 'POST', 'source' => 'ability', 'target' => 'my/x' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 	}
 
 	public function test_the_menu_label_is_short_and_filterable(): void {
 		$this->assertSame( 'AI Agents', Page::menu_title() );
 
-		Filters\expectApplied( 'agent_governance_menu_title' )->once()->andReturn( 'Agents' );
+		Filters\expectApplied( 'axle_agent_approvals_menu_title' )->once()->andReturn( 'Agents' );
 		$this->assertSame( 'Agents', Page::menu_title() );
 
-		Filters\expectApplied( 'agent_governance_menu_title' )->once()->andReturn( '  ' );
+		Filters\expectApplied( 'axle_agent_approvals_menu_title' )->once()->andReturn( '  ' );
 		$this->assertSame( 'AI Agents', Page::menu_title(), 'An empty label falls back.' );
 	}
 
@@ -110,7 +110,7 @@ final class AdminDisplayTest extends AgentTestCase {
 					array(
 						'via'        => 'app-password',
 						'decision'   => 'held',
-						'result'     => 'agent_governance_pending',
+						'result'     => 'axle_agent_approvals_pending',
 						'request_id' => 4,
 					)
 				),
@@ -125,7 +125,7 @@ final class AdminDisplayTest extends AgentTestCase {
 		$this->assertStringContainsString( 'Application password', $html );
 		$this->assertStringNotContainsString( '>app-password<', $html );
 		$this->assertStringContainsString( 'Waiting for approval', $html );
-		$this->assertStringContainsString( '<a class="agent-governance-link" href="', $html );
+		$this->assertStringContainsString( '<a class="axle-agent-approvals-link" href="', $html );
 		$this->assertStringContainsString( 'Request #4</a>', $html );
 		$this->assertStringContainsString( 'data-colname="Outcome"', $html );
 		$this->assertStringContainsString( '<option value="refused">', $html, 'Refused calls can be filtered.' );

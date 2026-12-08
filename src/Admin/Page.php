@@ -1,28 +1,28 @@
 <?php
 /**
- * Tools > Agent Governance.
+ * Tools > Axle Agent Approvals.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Admin;
+namespace AryanX\Axle\AgentApprovals\Admin;
 
-use AryanX\Axle\AgentGovernance\Approvals;
-use AryanX\Axle\AgentGovernance\Evidence;
-use AryanX\Axle\AgentGovernance\Log;
-use AryanX\Axle\AgentGovernance\Notifier;
-use AryanX\Axle\AgentGovernance\Requirements;
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\Review;
-use AryanX\Axle\AgentGovernance\Rollback;
-use AryanX\Axle\AgentGovernance\Service;
-use AryanX\Axle\AgentGovernance\Settings;
-use AryanX\Axle\AgentGovernance\Simulator;
-use AryanX\Axle\AgentGovernance\Suggestions;
-use AryanX\Axle\AgentGovernance\Webhook;
+use AryanX\Axle\AgentApprovals\Approvals;
+use AryanX\Axle\AgentApprovals\Evidence;
+use AryanX\Axle\AgentApprovals\Log;
+use AryanX\Axle\AgentApprovals\Notifier;
+use AryanX\Axle\AgentApprovals\Requirements;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\Review;
+use AryanX\Axle\AgentApprovals\Rollback;
+use AryanX\Axle\AgentApprovals\Service;
+use AryanX\Axle\AgentApprovals\Settings;
+use AryanX\Axle\AgentApprovals\Simulator;
+use AryanX\Axle\AgentApprovals\Suggestions;
+use AryanX\Axle\AgentApprovals\Webhook;
 
-use const AryanX\Axle\AgentGovernance\PLUGIN_FILE;
-use const AryanX\Axle\AgentGovernance\VERSION;
+use const AryanX\Axle\AgentApprovals\PLUGIN_FILE;
+use const AryanX\Axle\AgentApprovals\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,17 +33,17 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Page implements Service {
 
-	public const SLUG = 'agent-governance';
+	public const SLUG = 'axle-agent-approvals';
 
 	/**
 	 * Query argument with the code of the message to show after a form.
 	 */
-	public const NOTICE_ARG = 'agent_governance_notice';
+	public const NOTICE_ARG = 'axle_agent_approvals_notice';
 
 	/**
 	 * Query argument with the ID of the rule that was just added.
 	 */
-	public const RULE_ARG = 'agent_governance_rule';
+	public const RULE_ARG = 'axle_agent_approvals_rule';
 
 	/**
 	 * Settings.
@@ -129,18 +129,18 @@ final class Page implements Service {
 	 */
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_page' ) );
-		add_action( 'admin_post_agent_governance_decide', array( $this, 'handle_decide' ) );
-		add_action( 'admin_post_agent_governance_rollback', array( $this, 'handle_rollback' ) );
-		add_action( 'admin_post_agent_governance_pause', array( $this, 'handle_pause' ) );
-		add_action( 'admin_post_agent_governance_policies', array( $this, 'handle_policies' ) );
-		add_action( 'admin_post_agent_governance_accept_suggestion', array( $this, 'handle_accept_suggestion' ) );
-		add_action( 'admin_post_agent_governance_dismiss_suggestion', array( $this, 'handle_dismiss_suggestion' ) );
-		add_action( 'admin_post_agent_governance_undo_rule', array( $this, 'handle_undo_rule' ) );
-		add_action( 'admin_post_agent_governance_dismiss_steps', array( $this, 'handle_dismiss_steps' ) );
-		add_action( 'admin_post_agent_governance_evidence', array( $this, 'handle_evidence' ) );
-		add_action( 'agent_governance_rules_saved', array( Suggestions::class, 'flush' ) );
-		add_action( 'agent_governance_request_executed', array( Suggestions::class, 'flush' ) );
-		add_action( 'agent_governance_request_rejected', array( Suggestions::class, 'flush' ) );
+		add_action( 'admin_post_axle_agent_approvals_decide', array( $this, 'handle_decide' ) );
+		add_action( 'admin_post_axle_agent_approvals_rollback', array( $this, 'handle_rollback' ) );
+		add_action( 'admin_post_axle_agent_approvals_pause', array( $this, 'handle_pause' ) );
+		add_action( 'admin_post_axle_agent_approvals_policies', array( $this, 'handle_policies' ) );
+		add_action( 'admin_post_axle_agent_approvals_accept_suggestion', array( $this, 'handle_accept_suggestion' ) );
+		add_action( 'admin_post_axle_agent_approvals_dismiss_suggestion', array( $this, 'handle_dismiss_suggestion' ) );
+		add_action( 'admin_post_axle_agent_approvals_undo_rule', array( $this, 'handle_undo_rule' ) );
+		add_action( 'admin_post_axle_agent_approvals_dismiss_steps', array( $this, 'handle_dismiss_steps' ) );
+		add_action( 'admin_post_axle_agent_approvals_evidence', array( $this, 'handle_evidence' ) );
+		add_action( 'axle_agent_approvals_rules_saved', array( Suggestions::class, 'flush' ) );
+		add_action( 'axle_agent_approvals_request_executed', array( Suggestions::class, 'flush' ) );
+		add_action( 'axle_agent_approvals_request_rejected', array( Suggestions::class, 'flush' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( $this, 'action_links' ) );
 	}
 
@@ -153,7 +153,7 @@ final class Page implements Service {
 	public function action_links( $links ): array {
 		$links = (array) $links;
 		if ( current_user_can( Notifier::capability() ) ) {
-			array_unshift( $links, sprintf( '<a href="%1$s">%2$s</a>', esc_url( self::url() ), esc_html__( 'Open', 'agent-governance' ) ) );
+			array_unshift( $links, sprintf( '<a href="%1$s">%2$s</a>', esc_url( self::url() ), esc_html__( 'Open', 'axle-agent-approvals' ) ) );
 		}
 
 		return $links;
@@ -170,7 +170,7 @@ final class Page implements Service {
 		 *
 		 * @param string $capability Default manage_options.
 		 */
-		$cap = (string) apply_filters( 'agent_governance_settings_capability', 'manage_options' );
+		$cap = (string) apply_filters( 'axle_agent_approvals_settings_capability', 'manage_options' );
 
 		return '' !== $cap ? $cap : 'manage_options';
 	}
@@ -186,7 +186,7 @@ final class Page implements Service {
 		 *
 		 * @param int $per_page Default 30. 5 to 200.
 		 */
-		return max( 5, min( 200, (int) apply_filters( 'agent_governance_list_per_page', 30 ) ) );
+		return max( 5, min( 200, (int) apply_filters( 'axle_agent_approvals_list_per_page', 30 ) ) );
 	}
 
 	/**
@@ -212,7 +212,7 @@ final class Page implements Service {
 	 * @return string
 	 */
 	public static function request_url( int $id ): string {
-		return self::url( 'requests', array( 'agent_governance_request' => $id ) );
+		return self::url( 'requests', array( 'axle_agent_approvals_request' => $id ) );
 	}
 
 	/**
@@ -234,13 +234,13 @@ final class Page implements Service {
 	 */
 	public static function menu_title(): string {
 		/**
-		 * Filters the menu label under Tools. The screen keeps its title, Agent Governance.
+		 * Filters the menu label under Tools. The screen keeps its title, Axle Agent Approvals.
 		 *
 		 * @param string $title Default "AI Agents".
 		 */
-		$title = trim( (string) apply_filters( 'agent_governance_menu_title', __( 'AI Agents', 'agent-governance' ) ) );
+		$title = trim( (string) apply_filters( 'axle_agent_approvals_menu_title', __( 'AI Agents', 'axle-agent-approvals' ) ) );
 
-		return '' !== $title ? $title : __( 'AI Agents', 'agent-governance' );
+		return '' !== $title ? $title : __( 'AI Agents', 'axle-agent-approvals' );
 	}
 
 	/**
@@ -248,7 +248,7 @@ final class Page implements Service {
 	 */
 	public function add_page(): void {
 		$count = current_user_can( Notifier::capability() ) ? $this->requests->pending_count_for( get_current_user_id() ) : 0;
-		$title = __( 'Agent Governance', 'agent-governance' );
+		$title = __( 'Axle Agent Approvals', 'axle-agent-approvals' );
 		$label = esc_html( self::menu_title() );
 		$menu  = $count ? $label . sprintf( ' <span class="awaiting-mod count-%1$d"><span class="pending-count">%1$d</span></span>', $count ) : $label;
 
@@ -264,8 +264,8 @@ final class Page implements Service {
 	 */
 	public function enqueue(): void {
 		AxleUi::enqueue();
-		wp_enqueue_style( 'agent-governance-admin', plugins_url( 'assets/admin.css', PLUGIN_FILE ), array( AxleUi::HANDLE ), VERSION );
-		wp_enqueue_script( 'agent-governance-admin', plugins_url( 'assets/admin.js', PLUGIN_FILE ), array( 'wp-hooks', 'wp-a11y', 'heartbeat' ), VERSION, true );
+		wp_enqueue_style( 'axle-agent-approvals-admin', plugins_url( 'assets/admin.css', PLUGIN_FILE ), array( AxleUi::HANDLE ), VERSION );
+		wp_enqueue_script( 'axle-agent-approvals-admin', plugins_url( 'assets/admin.js', PLUGIN_FILE ), array( 'wp-hooks', 'wp-a11y', 'heartbeat' ), VERSION, true );
 	}
 
 	/**
@@ -284,7 +284,7 @@ final class Page implements Service {
 	 */
 	public function render(): void {
 		if ( ! current_user_can( Notifier::capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to see agent activity.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to see agent activity.', 'axle-agent-approvals' ), 403 );
 		}
 
 		$tab   = $this->tab();
@@ -292,39 +292,39 @@ final class Page implements Service {
 		$tabs  = array(
 			'requests' => $count
 				/* translators: %d: number of waiting requests. */
-				? sprintf( __( 'Requests (%d)', 'agent-governance' ), $count )
-				: __( 'Requests', 'agent-governance' ),
-			'activity' => __( 'Activity', 'agent-governance' ),
-			'sessions' => __( 'Sessions', 'agent-governance' ),
+				? sprintf( __( 'Requests (%d)', 'axle-agent-approvals' ), $count )
+				: __( 'Requests', 'axle-agent-approvals' ),
+			'activity' => __( 'Activity', 'axle-agent-approvals' ),
+			'sessions' => __( 'Sessions', 'axle-agent-approvals' ),
 		);
 		if ( current_user_can( self::settings_capability() ) ) {
-			$tabs['policies'] = __( 'Policies', 'agent-governance' );
+			$tabs['policies'] = __( 'Policies', 'axle-agent-approvals' );
 		}
 
-		echo '<div class="wrap axle-ui agent-governance-wrap" data-agent-governance-pending="' . (int) $count . '" data-agent-governance-tab="' . esc_attr( $tab ) . '" data-agent-governance-cancel="' . esc_attr__( 'Cancel', 'agent-governance' ) . '" data-agent-governance-busy="' . esc_attr__( 'Trying the policy on past calls.', 'agent-governance' ) . '">';
-		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Agent Governance', 'agent-governance' ) . '</h1>';
+		echo '<div class="wrap axle-ui axle-agent-approvals-wrap" data-axle-agent-approvals-pending="' . (int) $count . '" data-axle-agent-approvals-tab="' . esc_attr( $tab ) . '" data-axle-agent-approvals-cancel="' . esc_attr__( 'Cancel', 'axle-agent-approvals' ) . '" data-axle-agent-approvals-busy="' . esc_attr__( 'Trying the policy on past calls.', 'axle-agent-approvals' ) . '">';
+		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Axle Agent Approvals', 'axle-agent-approvals' ) . '</h1>';
 		$this->render_pause( false );
 		echo '<hr class="wp-header-end">';
 		$this->render_pause( true );
 		$this->render_message();
 		$this->render_requirements();
 
-		echo '<nav class="nav-tab-wrapper agent-governance-tabs">';
+		echo '<nav class="nav-tab-wrapper axle-agent-approvals-tabs">';
 		foreach ( $tabs as $key => $label ) {
 			printf( '<a href="%1$s" class="nav-tab%2$s"%3$s>%4$s</a>', esc_url( self::url( $key ) ), $key === $tab ? ' nav-tab-active' : '', $key === $tab ? ' aria-current="page"' : '', esc_html( $label ) );
 		}
 		echo '</nav>';
 
 		$intros = array(
-			'requests' => __( 'Agent calls that wait for a person. Approving runs the call as the agent\'s user; rejecting tells the agent why.', 'agent-governance' ),
-			'activity' => __( 'Every call an agent made, and what your rules did with it.', 'agent-governance' ),
-			'policies' => __( 'Rules decide which agent calls run, wait for approval or are refused.', 'agent-governance' ),
+			'requests' => __( 'Agent calls that wait for a person. Approving runs the call as the agent\'s user; rejecting tells the agent why.', 'axle-agent-approvals' ),
+			'activity' => __( 'Every call an agent made, and what your rules did with it.', 'axle-agent-approvals' ),
+			'policies' => __( 'Rules decide which agent calls run, wait for approval or are refused.', 'axle-agent-approvals' ),
 		);
 		if ( isset( $intros[ $tab ] ) ) {
 			echo '<p class="axle-intro">' . esc_html( $intros[ $tab ] ) . '</p>';
 		}
 
-		if ( 'requests' === $tab && ! Request::has( 'agent_governance_request' ) ) {
+		if ( 'requests' === $tab && ! Request::has( 'axle_agent_approvals_request' ) ) {
 			$this->render_steps();
 		}
 
@@ -356,39 +356,39 @@ final class Page implements Service {
 	private function render_pause( bool $banner ): void {
 		$can     = current_user_can( self::settings_capability() );
 		$paused  = $this->settings->is_paused();
-		$confirm = $paused ? '' : __( 'This refuses every agent write on the site until someone resumes them. Agents can still read. You can undo it with the Resume button.', 'agent-governance' );
+		$confirm = $paused ? '' : __( 'This refuses every agent write on the site until someone resumes them. Agents can still read. You can undo it with the Resume button.', 'axle-agent-approvals' );
 
 		if ( $banner !== $paused ) {
 			if ( ! $banner && $paused ) {
-				echo '<span class="axle-status"><span class="axle-badge axle-badge--warning">' . esc_html__( 'Paused', 'agent-governance' ) . '</span></span>';
+				echo '<span class="axle-status"><span class="axle-badge axle-badge--warning">' . esc_html__( 'Paused', 'axle-agent-approvals' ) . '</span></span>';
 			}
 			return;
 		}
 
 		if ( $paused ) {
 			$by = get_userdata( (int) $this->settings->get( 'paused_by' ) );
-			echo '<div class="notice notice-warning inline agent-governance-paused" role="status"><p><strong>' . esc_html__( 'Agent writes are paused.', 'agent-governance' ) . '</strong> ';
+			echo '<div class="notice notice-warning inline axle-agent-approvals-paused" role="status"><p><strong>' . esc_html__( 'Agent writes are paused.', 'axle-agent-approvals' ) . '</strong> ';
 			if ( $by ) {
 				/* translators: %s: user name. */
-				echo esc_html( sprintf( __( 'Paused by %s.', 'agent-governance' ), $by->display_name ) ) . ' ' . wp_kses( AxleUi::relative_time( (int) $this->settings->get( 'paused_at' ) ), Display::allowed_html() ) . '. ';
+				echo esc_html( sprintf( __( 'Paused by %s.', 'axle-agent-approvals' ), $by->display_name ) ) . ' ' . wp_kses( AxleUi::relative_time( (int) $this->settings->get( 'paused_at' ) ), Display::allowed_html() ) . '. ';
 			}
-			echo esc_html__( 'Agents can still read; every write is refused.', 'agent-governance' );
+			echo esc_html__( 'Agents can still read; every write is refused.', 'axle-agent-approvals' );
 			echo '</p>';
 		}
 
 		if ( $can ) {
 			printf(
-				'<form method="post" action="%1$s" class="agent-governance-pause-form"><input type="hidden" name="action" value="agent_governance_pause"><input type="hidden" name="agent_governance_do" value="%2$s">',
+				'<form method="post" action="%1$s" class="axle-agent-approvals-pause-form"><input type="hidden" name="action" value="axle_agent_approvals_pause"><input type="hidden" name="axle_agent_approvals_do" value="%2$s">',
 				esc_url( admin_url( 'admin-post.php' ) ),
 				esc_attr( $paused ? 'resume' : 'pause' )
 			);
-			wp_nonce_field( 'agent_governance_pause' );
+			wp_nonce_field( 'axle_agent_approvals_pause' );
 			printf(
-				'<button type="submit" class="%1$s" data-agent-governance-confirm="%2$s" data-agent-governance-action="%3$s">%4$s</button></form>',
-				esc_attr( $paused ? 'button' : 'page-title-action agent-governance-pause-button' ),
+				'<button type="submit" class="%1$s" data-axle-agent-approvals-confirm="%2$s" data-axle-agent-approvals-action="%3$s">%4$s</button></form>',
+				esc_attr( $paused ? 'button' : 'page-title-action axle-agent-approvals-pause-button' ),
 				esc_attr( $confirm ),
 				esc_attr( $paused ? 'resume' : 'pause' ),
-				esc_html( $paused ? __( 'Resume agent writes', 'agent-governance' ) : __( 'Pause agent writes', 'agent-governance' ) )
+				esc_html( $paused ? __( 'Resume agent writes', 'axle-agent-approvals' ) : __( 'Pause agent writes', 'axle-agent-approvals' ) )
 			);
 		}
 
@@ -407,21 +407,21 @@ final class Page implements Service {
 		}
 
 		$messages = array(
-			'executed'       => array( 'success', __( 'Approved. The call ran.', 'agent-governance' ) ),
-			'failed'         => array( 'warning', __( 'Approved, but the call failed. The error is under Result.', 'agent-governance' ) ),
-			'rejected'       => array( 'success', __( 'Rejected. The agent will see your reason.', 'agent-governance' ) ),
-			'error'          => array( 'error', __( 'That did not work.', 'agent-governance' ) ),
-			'rolled_back'    => array( 'success', __( 'Session rolled back.', 'agent-governance' ) ),
-			'paused'         => array( 'warning', __( 'Agent writes are paused.', 'agent-governance' ) ),
-			'resumed'        => array( 'success', __( 'Agent writes are allowed again.', 'agent-governance' ) ),
-			'saved'          => array( 'success', __( 'Policies saved.', 'agent-governance' ) ),
-			'webhook_ok'     => array( 'success', __( 'Policies saved. The test message was delivered.', 'agent-governance' ) ),
-			'webhook_failed' => array( 'error', __( 'Policies saved. The test message was not delivered. Check the address and try again.', 'agent-governance' ) ),
-			'webhook_none'   => array( 'warning', __( 'Policies saved. Enter a webhook address to send a test.', 'agent-governance' ) ),
-			'rule_added'     => array( 'success', __( 'Rule added. It is the first rule, so it applies right away.', 'agent-governance' ) ),
-			'rule_gone'      => array( 'success', __( 'Rule removed.', 'agent-governance' ) ),
-			'dismissed'      => array( 'success', __( 'Suggestion hidden. It will not come back for you.', 'agent-governance' ) ),
-			'steps_done'     => array( 'success', __( 'Getting started hidden.', 'agent-governance' ) ),
+			'executed'       => array( 'success', __( 'Approved. The call ran.', 'axle-agent-approvals' ) ),
+			'failed'         => array( 'warning', __( 'Approved, but the call failed. The error is under Result.', 'axle-agent-approvals' ) ),
+			'rejected'       => array( 'success', __( 'Rejected. The agent will see your reason.', 'axle-agent-approvals' ) ),
+			'error'          => array( 'error', __( 'That did not work.', 'axle-agent-approvals' ) ),
+			'rolled_back'    => array( 'success', __( 'Session rolled back.', 'axle-agent-approvals' ) ),
+			'paused'         => array( 'warning', __( 'Agent writes are paused.', 'axle-agent-approvals' ) ),
+			'resumed'        => array( 'success', __( 'Agent writes are allowed again.', 'axle-agent-approvals' ) ),
+			'saved'          => array( 'success', __( 'Policies saved.', 'axle-agent-approvals' ) ),
+			'webhook_ok'     => array( 'success', __( 'Policies saved. The test message was delivered.', 'axle-agent-approvals' ) ),
+			'webhook_failed' => array( 'error', __( 'Policies saved. The test message was not delivered. Check the address and try again.', 'axle-agent-approvals' ) ),
+			'webhook_none'   => array( 'warning', __( 'Policies saved. Enter a webhook address to send a test.', 'axle-agent-approvals' ) ),
+			'rule_added'     => array( 'success', __( 'Rule added. It is the first rule, so it applies right away.', 'axle-agent-approvals' ) ),
+			'rule_gone'      => array( 'success', __( 'Rule removed.', 'axle-agent-approvals' ) ),
+			'dismissed'      => array( 'success', __( 'Suggestion hidden. It will not come back for you.', 'axle-agent-approvals' ) ),
+			'steps_done'     => array( 'success', __( 'Getting started hidden.', 'axle-agent-approvals' ) ),
 		);
 		if ( ! isset( $messages[ $code ] ) ) {
 			return;
@@ -432,7 +432,7 @@ final class Page implements Service {
 		$text  = $messages[ $code ][1] . ( '' !== $extra ? ' ' . $extra : '' );
 
 		printf(
-			'<div class="notice notice-%1$s is-dismissible agent-governance-message" data-agent-governance-speak="%2$s"><p>%3$s',
+			'<div class="notice notice-%1$s is-dismissible axle-agent-approvals-message" data-axle-agent-approvals-speak="%2$s"><p>%3$s',
 			esc_attr( $messages[ $code ][0] ),
 			esc_attr( $text ),
 			esc_html( $text )
@@ -443,12 +443,12 @@ final class Page implements Service {
 		if ( 'rule_added' === $code && '' !== $rule_id && current_user_can( self::settings_capability() ) ) {
 			$undo = add_query_arg(
 				array(
-					'action'       => 'agent_governance_undo_rule',
+					'action'       => 'axle_agent_approvals_undo_rule',
 					self::RULE_ARG => $rule_id,
 				),
 				admin_url( 'admin-post.php' )
 			);
-			printf( ' <a href="%1$s">%2$s</a>', esc_url( wp_nonce_url( $undo, 'agent_governance_undo_rule_' . $rule_id ) ), esc_html__( 'Undo', 'agent-governance' ) );
+			printf( ' <a href="%1$s">%2$s</a>', esc_url( wp_nonce_url( $undo, 'axle_agent_approvals_undo_rule_' . $rule_id ) ), esc_html__( 'Undo', 'axle-agent-approvals' ) );
 		}
 
 		echo '</p></div>';
@@ -463,7 +463,7 @@ final class Page implements Service {
 			return;
 		}
 
-		echo '<div class="notice notice-warning is-dismissible inline agent-governance-requirements"><p>' . esc_html( $message ) . '</p></div>';
+		echo '<div class="notice notice-warning is-dismissible inline axle-agent-approvals-requirements"><p>' . esc_html( $message ) . '</p></div>';
 	}
 
 	/**
@@ -472,7 +472,7 @@ final class Page implements Service {
 	 * @param string $detail Plain text.
 	 */
 	private static function keep_detail( string $detail ): void {
-		set_transient( 'agent_governance_detail_' . get_current_user_id(), $detail, 5 * MINUTE_IN_SECONDS );
+		set_transient( 'axle_agent_approvals_detail_' . get_current_user_id(), $detail, 5 * MINUTE_IN_SECONDS );
 	}
 
 	/**
@@ -481,7 +481,7 @@ final class Page implements Service {
 	 * @return string Plain text.
 	 */
 	private static function take_detail(): string {
-		$key    = 'agent_governance_detail_' . get_current_user_id();
+		$key    = 'axle_agent_approvals_detail_' . get_current_user_id();
 		$detail = get_transient( $key );
 		if ( false === $detail ) {
 			return '';
@@ -496,14 +496,14 @@ final class Page implements Service {
 	 * Approve or reject.
 	 */
 	public function handle_decide(): void {
-		$id = isset( $_POST['agent_governance_request'] ) ? absint( $_POST['agent_governance_request'] ) : 0;
-		check_admin_referer( 'agent_governance_decide_' . $id );
+		$id = isset( $_POST['axle_agent_approvals_request'] ) ? absint( $_POST['axle_agent_approvals_request'] ) : 0;
+		check_admin_referer( 'axle_agent_approvals_decide_' . $id );
 		if ( ! current_user_can( Notifier::capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to decide agent requests.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to decide agent requests.', 'axle-agent-approvals' ), 403 );
 		}
 
-		$decision = isset( $_POST['agent_governance_decision'] ) ? sanitize_key( wp_unslash( $_POST['agent_governance_decision'] ) ) : '';
-		$reason   = isset( $_POST['agent_governance_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['agent_governance_reason'] ) ) : '';
+		$decision = isset( $_POST['axle_agent_approvals_decision'] ) ? sanitize_key( wp_unslash( $_POST['axle_agent_approvals_decision'] ) ) : '';
+		$reason   = isset( $_POST['axle_agent_approvals_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['axle_agent_approvals_reason'] ) ) : '';
 		if ( ! in_array( $decision, array( 'approve', 'reject' ), true ) ) {
 			$this->back( self::request_url( $id ), 'error' );
 		}
@@ -523,10 +523,10 @@ final class Page implements Service {
 	 * Roll back a session.
 	 */
 	public function handle_rollback(): void {
-		$session = isset( $_POST['agent_governance_session'] ) ? sanitize_text_field( wp_unslash( $_POST['agent_governance_session'] ) ) : '';
-		check_admin_referer( 'agent_governance_rollback_' . $session );
+		$session = isset( $_POST['axle_agent_approvals_session'] ) ? sanitize_text_field( wp_unslash( $_POST['axle_agent_approvals_session'] ) ) : '';
+		check_admin_referer( 'axle_agent_approvals_rollback_' . $session );
 		if ( ! current_user_can( Notifier::capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to roll back agent sessions.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to roll back agent sessions.', 'axle-agent-approvals' ), 403 );
 		}
 
 		$plan   = $this->rollback->plan( $this->log->session_rows( $session ) );
@@ -534,7 +534,7 @@ final class Page implements Service {
 
 		$detail = sprintf(
 			/* translators: 1: posts restored, 2: posts trashed, 3: failures. */
-			__( 'Restored %1$d, moved to the trash %2$d, failed %3$d.', 'agent-governance' ),
+			__( 'Restored %1$d, moved to the trash %2$d, failed %3$d.', 'axle-agent-approvals' ),
 			$result['restored'],
 			$result['trashed'],
 			$result['failed']
@@ -542,24 +542,24 @@ final class Page implements Service {
 		if ( $result['denied'] ) {
 			$detail .= ' ' . sprintf(
 				/* translators: %d: number of posts. */
-				_n( '%d post was left alone because you are not allowed to change it.', '%d posts were left alone because you are not allowed to change them.', $result['denied'], 'agent-governance' ),
+				_n( '%d post was left alone because you are not allowed to change it.', '%d posts were left alone because you are not allowed to change them.', $result['denied'], 'axle-agent-approvals' ),
 				$result['denied']
 			);
 		}
 
-		$this->back( self::url( 'sessions', array( 'agent_governance_session' => $session ) ), 'rolled_back', $detail );
+		$this->back( self::url( 'sessions', array( 'axle_agent_approvals_session' => $session ) ), 'rolled_back', $detail );
 	}
 
 	/**
 	 * Pause or resume.
 	 */
 	public function handle_pause(): void {
-		check_admin_referer( 'agent_governance_pause' );
+		check_admin_referer( 'axle_agent_approvals_pause' );
 		if ( ! current_user_can( self::settings_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to pause agents.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to pause agents.', 'axle-agent-approvals' ), 403 );
 		}
 
-		$resume = isset( $_POST['agent_governance_do'] ) && 'resume' === sanitize_key( wp_unslash( $_POST['agent_governance_do'] ) );
+		$resume = isset( $_POST['axle_agent_approvals_do'] ) && 'resume' === sanitize_key( wp_unslash( $_POST['axle_agent_approvals_do'] ) );
 		if ( $resume ) {
 			$this->settings->resume( get_current_user_id() );
 		} else {
@@ -574,13 +574,13 @@ final class Page implements Service {
 	 * Save policies.
 	 */
 	public function handle_policies(): void {
-		check_admin_referer( 'agent_governance_policies' );
+		check_admin_referer( 'axle_agent_approvals_policies' );
 		if ( ! current_user_can( self::settings_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'axle-agent-approvals' ), 403 );
 		}
 
 		$posted = $this->posted_policy();
-		$url    = isset( $_POST['agent_governance_webhook_url'] ) ? Settings::clean_webhook_url( sanitize_text_field( wp_unslash( $_POST['agent_governance_webhook_url'] ) ) ) : '';
+		$url    = isset( $_POST['axle_agent_approvals_webhook_url'] ) ? Settings::clean_webhook_url( sanitize_text_field( wp_unslash( $_POST['axle_agent_approvals_webhook_url'] ) ) ) : '';
 
 		// The webhook shows details only for what the person who set it up could open.
 		$by = $url === $this->settings->get( 'webhook_url' ) && (int) $this->settings->get( 'webhook_by' ) > 0 ? (int) $this->settings->get( 'webhook_by' ) : get_current_user_id();
@@ -588,14 +588,14 @@ final class Page implements Service {
 		$this->settings->update(
 			array(
 				'rate_limit'     => $posted['rate_limit'],
-				'retention_days' => isset( $_POST['agent_governance_retention_days'] ) ? absint( $_POST['agent_governance_retention_days'] ) : 30,
-				'email'          => ! empty( $_POST['agent_governance_email'] ),
-				'notice'         => ! empty( $_POST['agent_governance_notice'] ),
+				'retention_days' => isset( $_POST['axle_agent_approvals_retention_days'] ) ? absint( $_POST['axle_agent_approvals_retention_days'] ) : 30,
+				'email'          => ! empty( $_POST['axle_agent_approvals_email'] ),
+				'notice'         => ! empty( $_POST['axle_agent_approvals_notice'] ),
 				'webhook_url'    => $url,
-				'webhook_format' => isset( $_POST['agent_governance_webhook_format'] ) ? sanitize_key( wp_unslash( $_POST['agent_governance_webhook_format'] ) ) : 'json',
+				'webhook_format' => isset( $_POST['axle_agent_approvals_webhook_format'] ) ? sanitize_key( wp_unslash( $_POST['axle_agent_approvals_webhook_format'] ) ) : 'json',
 				'webhook_by'     => '' === $url ? 0 : $by,
-				'batch_minutes'  => isset( $_POST['agent_governance_batch_minutes'] ) ? absint( $_POST['agent_governance_batch_minutes'] ) : 5,
-				'reminder_hours' => isset( $_POST['agent_governance_reminder_hours'] ) ? absint( $_POST['agent_governance_reminder_hours'] ) : 4,
+				'batch_minutes'  => isset( $_POST['axle_agent_approvals_batch_minutes'] ) ? absint( $_POST['axle_agent_approvals_batch_minutes'] ) : 5,
+				'reminder_hours' => isset( $_POST['axle_agent_approvals_reminder_hours'] ) ? absint( $_POST['axle_agent_approvals_reminder_hours'] ) : 4,
 				'defaults'       => $posted['defaults'],
 			)
 		);
@@ -603,7 +603,7 @@ final class Page implements Service {
 		$rules = $posted['rules'];
 		$this->settings->save_rules( $rules );
 
-		if ( ! empty( $_POST['agent_governance_send_test'] ) ) {
+		if ( ! empty( $_POST['axle_agent_approvals_send_test'] ) ) {
 			if ( '' === $url ) {
 				$this->back( self::url( 'policies' ), 'webhook_none' );
 			}
@@ -621,13 +621,13 @@ final class Page implements Service {
 	 * @return array{rules: array[], defaults: array, rate_limit: int}
 	 */
 	private function posted_policy(): array {
-		check_admin_referer( 'agent_governance_policies' );
+		check_admin_referer( 'axle_agent_approvals_policies' );
 
-		$defaults = isset( $_POST['agent_governance_defaults'] ) && is_array( $_POST['agent_governance_defaults'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['agent_governance_defaults'] ) ) : array();
-		$limit    = isset( $_POST['agent_governance_rate_limit'] ) ? absint( $_POST['agent_governance_rate_limit'] ) : 60;
+		$defaults = isset( $_POST['axle_agent_approvals_defaults'] ) && is_array( $_POST['axle_agent_approvals_defaults'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['axle_agent_approvals_defaults'] ) ) : array();
+		$limit    = isset( $_POST['axle_agent_approvals_rate_limit'] ) ? absint( $_POST['axle_agent_approvals_rate_limit'] ) : 60;
 		$rules    = array();
-		if ( isset( $_POST['agent_governance_rules'] ) && is_array( $_POST['agent_governance_rules'] ) ) {
-			foreach ( map_deep( wp_unslash( $_POST['agent_governance_rules'] ), 'sanitize_text_field' ) as $rule ) {
+		if ( isset( $_POST['axle_agent_approvals_rules'] ) && is_array( $_POST['axle_agent_approvals_rules'] ) ) {
+			foreach ( map_deep( wp_unslash( $_POST['axle_agent_approvals_rules'] ), 'sanitize_text_field' ) as $rule ) {
 				if ( ! is_array( $rule ) || ! empty( $rule['remove'] ) ) {
 					continue;
 				}
@@ -655,18 +655,18 @@ final class Page implements Service {
 	private function render_policies(): void {
 		$view = new PoliciesView( $this->settings, $this->log, $this->simulator );
 
-		if ( ! isset( $_POST['agent_governance_try'] ) ) {
+		if ( ! isset( $_POST['axle_agent_approvals_try'] ) ) {
 			$view->render();
 			return;
 		}
 
-		check_admin_referer( 'agent_governance_policies' );
+		check_admin_referer( 'axle_agent_approvals_policies' );
 		if ( ! current_user_can( self::settings_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'axle-agent-approvals' ), 403 );
 		}
 
 		$posted = $this->posted_policy();
-		$days   = Simulator::days( isset( $_POST['agent_governance_try_days'] ) ? absint( $_POST['agent_governance_try_days'] ) : 0 );
+		$days   = Simulator::days( isset( $_POST['axle_agent_approvals_try_days'] ) ? absint( $_POST['axle_agent_approvals_try_days'] ) : 0 );
 		$draft  = $this->simulator->draft( $posted );
 		$result = $this->simulator->run(
 			array(
@@ -676,7 +676,7 @@ final class Page implements Service {
 			$days
 		);
 
-		update_user_meta( get_current_user_id(), 'agent_governance_tried_policy', time() );
+		update_user_meta( get_current_user_id(), 'axle_agent_approvals_tried_policy', time() );
 
 		$view->render( $draft, $result, $days );
 	}
@@ -692,27 +692,27 @@ final class Page implements Service {
 
 		$steps = array(
 			array(
-				'title' => __( 'Connect an agent', 'agent-governance' ),
+				'title' => __( 'Connect an agent', 'axle-agent-approvals' ),
 				'text'  => Requirements::mcp_adapter()
-					? __( 'An agent counts once it calls the site with an application password or through the MCP adapter. Create an application password in your profile.', 'agent-governance' )
-					: __( 'An agent counts once it calls the site with an application password. Create one in your profile. The MCP adapter plugin is not active, so agents cannot connect through MCP until you install it.', 'agent-governance' ),
+					? __( 'An agent counts once it calls the site with an application password or through the MCP adapter. Create an application password in your profile.', 'axle-agent-approvals' )
+					: __( 'An agent counts once it calls the site with an application password. Create one in your profile. The MCP adapter plugin is not active, so agents cannot connect through MCP until you install it.', 'axle-agent-approvals' ),
 				'done'  => (bool) $this->log->identities(),
 				'url'   => admin_url( 'profile.php#application-passwords-section' ),
-				'label' => __( 'Create an application password', 'agent-governance' ),
+				'label' => __( 'Create an application password', 'axle-agent-approvals' ),
 			),
 			array(
-				'title' => __( 'Check the rules', 'agent-governance' ),
-				'text'  => __( 'By default reads and writes run and are logged, and destructive calls wait for approval. Change that for an agent, a user or a role.', 'agent-governance' ),
+				'title' => __( 'Check the rules', 'axle-agent-approvals' ),
+				'text'  => __( 'By default reads and writes run and are logged, and destructive calls wait for approval. Change that for an agent, a user or a role.', 'axle-agent-approvals' ),
 				'done'  => false !== get_option( Settings::OPTION, false ) || (bool) $this->settings->rules(),
 				'url'   => self::url( 'policies' ),
-				'label' => __( 'Open policies', 'agent-governance' ),
+				'label' => __( 'Open policies', 'axle-agent-approvals' ),
 			),
 			array(
-				'title' => __( 'Try a policy on past calls', 'agent-governance' ),
-				'text'  => __( 'See what a rule would have held, allowed or refused over the last 30 days before you switch it on.', 'agent-governance' ),
-				'done'  => (bool) get_user_meta( $user, 'agent_governance_tried_policy', true ),
-				'url'   => self::url( 'policies' ) . '#agent-governance-try',
-				'label' => __( 'Try a policy', 'agent-governance' ),
+				'title' => __( 'Try a policy on past calls', 'axle-agent-approvals' ),
+				'text'  => __( 'See what a rule would have held, allowed or refused over the last 30 days before you switch it on.', 'axle-agent-approvals' ),
+				'done'  => (bool) get_user_meta( $user, 'axle_agent_approvals_tried_policy', true ),
+				'url'   => self::url( 'policies' ) . '#axle-agent-approvals-try',
+				'label' => __( 'Try a policy', 'axle-agent-approvals' ),
 			),
 		);
 
@@ -726,7 +726,7 @@ final class Page implements Service {
 			return;
 		}
 
-		echo '<section class="axle-card agent-governance-steps" aria-labelledby="agent-governance-steps-title"><h2 class="axle-card__title" id="agent-governance-steps-title">' . esc_html__( 'Get started', 'agent-governance' ) . '</h2><ol class="axle-steps">';
+		echo '<section class="axle-card axle-agent-approvals-steps" aria-labelledby="axle-agent-approvals-steps-title"><h2 class="axle-card__title" id="axle-agent-approvals-steps-title">' . esc_html__( 'Get started', 'axle-agent-approvals' ) . '</h2><ol class="axle-steps">';
 		foreach ( $steps as $step ) {
 			printf(
 				'<li class="axle-step"><div class="axle-step__body"><strong class="axle-step__title">%1$s</strong><p>%2$s</p></div>',
@@ -734,16 +734,16 @@ final class Page implements Service {
 				esc_html( $step['text'] )
 			);
 			if ( $step['done'] ) {
-				echo '<span class="axle-badge axle-badge--good">' . esc_html__( 'Done', 'agent-governance' ) . '</span>';
+				echo '<span class="axle-badge axle-badge--good">' . esc_html__( 'Done', 'axle-agent-approvals' ) . '</span>';
 			} else {
 				printf( '<a class="button" href="%1$s">%2$s</a>', esc_url( $step['url'] ), esc_html( $step['label'] ) );
 			}
 			echo '</li>';
 		}
 		echo '</ol>';
-		printf( '<form method="post" action="%1$s"><input type="hidden" name="action" value="agent_governance_dismiss_steps">', esc_url( admin_url( 'admin-post.php' ) ) );
-		wp_nonce_field( 'agent_governance_dismiss_steps' );
-		printf( '<p><button type="submit" class="button-link">%1$s</button></p></form></section>', esc_html__( 'Hide this', 'agent-governance' ) );
+		printf( '<form method="post" action="%1$s"><input type="hidden" name="action" value="axle_agent_approvals_dismiss_steps">', esc_url( admin_url( 'admin-post.php' ) ) );
+		wp_nonce_field( 'axle_agent_approvals_dismiss_steps' );
+		printf( '<p><button type="submit" class="button-link">%1$s</button></p></form></section>', esc_html__( 'Hide this', 'axle-agent-approvals' ) );
 	}
 
 	/**
@@ -755,8 +755,8 @@ final class Page implements Service {
 		$tabs = array(
 			array(
 				'id'      => 'overview',
-				'title'   => __( 'Overview', 'agent-governance' ),
-				'content' => '<p>' . esc_html__( 'Agent Governance watches AI agents that call this site, through application passwords or the MCP adapter. It holds risky calls until a person approves them, keeps a log of every call and lets you roll back what an agent changed.', 'agent-governance' ) . '</p><p>' . esc_html__( 'Requests are the calls waiting for you. Activity is the log. Sessions group one agent\'s work. Policies are the rules.', 'agent-governance' ) . '</p>',
+				'title'   => __( 'Overview', 'axle-agent-approvals' ),
+				'content' => '<p>' . esc_html__( 'Axle Agent Approvals watches AI agents that call this site, through application passwords or the MCP adapter. It holds risky calls until a person approves them, keeps a log of every call and lets you roll back what an agent changed.', 'axle-agent-approvals' ) . '</p><p>' . esc_html__( 'Requests are the calls waiting for you. Activity is the log. Sessions group one agent\'s work. Policies are the rules.', 'axle-agent-approvals' ) . '</p>',
 			),
 		);
 
@@ -764,49 +764,49 @@ final class Page implements Service {
 			'requests' => array(
 				array(
 					'id'      => 'deciding',
-					'title'   => __( 'Deciding a request', 'agent-governance' ),
-					'content' => '<p>' . esc_html__( 'Open a waiting request to see what it would change. Approve and run runs it now as the user the agent signed in as. Reject tells the agent your reason. You can only decide a request about something you could change yourself.', 'agent-governance' ) . '</p>',
+					'title'   => __( 'Deciding a request', 'axle-agent-approvals' ),
+					'content' => '<p>' . esc_html__( 'Open a waiting request to see what it would change. Approve and run runs it now as the user the agent signed in as. Reject tells the agent your reason. You can only decide a request about something you could change yourself.', 'axle-agent-approvals' ) . '</p>',
 				),
 				array(
 					'id'      => 'suggestions',
-					'title'   => __( 'Suggested rules', 'agent-governance' ),
-					'content' => '<p>' . esc_html__( 'When you approve the same kind of call from the same agent many times and never reject it, the queue suggests an allow rule. It shows what the rule would have done over the last 30 days. Nothing is added until you accept, and you can undo it.', 'agent-governance' ) . '</p>',
+					'title'   => __( 'Suggested rules', 'axle-agent-approvals' ),
+					'content' => '<p>' . esc_html__( 'When you approve the same kind of call from the same agent many times and never reject it, the queue suggests an allow rule. It shows what the rule would have done over the last 30 days. Nothing is added until you accept, and you can undo it.', 'axle-agent-approvals' ) . '</p>',
 				),
 			),
 			'activity' => array(
 				array(
 					'id'      => 'filtering',
-					'title'   => __( 'Finding a call', 'agent-governance' ),
-					'content' => '<p>' . esc_html__( 'Filter by agent, outcome or part of the ability name or route. The Why column says which rule or default decided the call.', 'agent-governance' ) . '</p>',
+					'title'   => __( 'Finding a call', 'axle-agent-approvals' ),
+					'content' => '<p>' . esc_html__( 'Filter by agent, outcome or part of the ability name or route. The Why column says which rule or default decided the call.', 'axle-agent-approvals' ) . '</p>',
 				),
 			),
 			'sessions' => array(
 				array(
 					'id'      => 'rollback',
-					'title'   => __( 'Rolling back', 'agent-governance' ),
-					'content' => '<p>' . esc_html__( 'Review a session to see the posts the agent changed. Roll back restores each one to how it was before, or moves what the agent created to the trash. Posts you are not allowed to edit are left alone.', 'agent-governance' ) . '</p>',
+					'title'   => __( 'Rolling back', 'axle-agent-approvals' ),
+					'content' => '<p>' . esc_html__( 'Review a session to see the posts the agent changed. Roll back restores each one to how it was before, or moves what the agent created to the trash. Posts you are not allowed to edit are left alone.', 'axle-agent-approvals' ) . '</p>',
 				),
 				array(
 					'id'      => 'evidence',
-					'title'   => __( 'Evidence', 'agent-governance' ),
-					'content' => '<p>' . esc_html__( 'Download signed evidence for a session: its calls, decisions, approvers and timings as a JSON file this site signs. The command wp agent-governance verify-evidence checks it later.', 'agent-governance' ) . '</p>',
+					'title'   => __( 'Evidence', 'axle-agent-approvals' ),
+					'content' => '<p>' . esc_html__( 'Download signed evidence for a session: its calls, decisions, approvers and timings as a JSON file this site signs. The command wp axle-agent-approvals verify-evidence checks it later.', 'axle-agent-approvals' ) . '</p>',
 				),
 			),
 			'policies' => array(
 				array(
 					'id'      => 'notifications',
-					'title'   => __( 'Telling approvers', 'agent-governance' ),
-					'content' => '<p>' . esc_html__( 'Approvers get an email when a call is held, and the webhook gets a message if you set one. The first request after a quiet spell goes out at once. Requests that follow within the group time are sent together. A reminder goes out before a request expires.', 'agent-governance' ) . '</p><p>' . esc_html__( 'Each approver can turn their own email, reminders and notice off on their profile. People are only told about requests on things they could change themselves. Nobody can approve from a message: the link opens wp-admin, where you sign in and confirm.', 'agent-governance' ) . '</p>',
+					'title'   => __( 'Telling approvers', 'axle-agent-approvals' ),
+					'content' => '<p>' . esc_html__( 'Approvers get an email when a call is held, and the webhook gets a message if you set one. The first request after a quiet spell goes out at once. Requests that follow within the group time are sent together. A reminder goes out before a request expires.', 'axle-agent-approvals' ) . '</p><p>' . esc_html__( 'Each approver can turn their own email, reminders and notice off on their profile. People are only told about requests on things they could change themselves. Nobody can approve from a message: the link opens wp-admin, where you sign in and confirm.', 'axle-agent-approvals' ) . '</p>',
 				),
 				array(
 					'id'      => 'rules',
-					'title'   => __( 'Rules', 'agent-governance' ),
-					'content' => '<p>' . esc_html__( 'The first matching rule wins: rules for the agent first, then its user, then its role, then every agent. When no rule matches, the default for the kind of call decides.', 'agent-governance' ) . '</p>',
+					'title'   => __( 'Rules', 'axle-agent-approvals' ),
+					'content' => '<p>' . esc_html__( 'The first matching rule wins: rules for the agent first, then its user, then its role, then every agent. When no rule matches, the default for the kind of call decides.', 'axle-agent-approvals' ) . '</p>',
 				),
 				array(
 					'id'      => 'try',
-					'title'   => __( 'Trying a policy', 'agent-governance' ),
-					'content' => '<p>' . esc_html__( 'Try this policy replays past calls against the form as it is now, without saving it. It shows, per agent, how many calls would be allowed, held, refused or rate limited, and how that differs from today.', 'agent-governance' ) . '</p>',
+					'title'   => __( 'Trying a policy', 'axle-agent-approvals' ),
+					'content' => '<p>' . esc_html__( 'Try this policy replays past calls against the form as it is now, without saving it. It shows, per agent, how many calls would be allowed, held, refused or rate limited, and how that differs from today.', 'axle-agent-approvals' ) . '</p>',
 				),
 			),
 		);
@@ -818,16 +818,16 @@ final class Page implements Service {
 	 * Adds a suggested allow rule.
 	 */
 	public function handle_accept_suggestion(): void {
-		$key = isset( $_POST['agent_governance_suggestion'] ) ? sanitize_key( wp_unslash( $_POST['agent_governance_suggestion'] ) ) : '';
-		check_admin_referer( 'agent_governance_suggestion_' . $key );
+		$key = isset( $_POST['axle_agent_approvals_suggestion'] ) ? sanitize_key( wp_unslash( $_POST['axle_agent_approvals_suggestion'] ) ) : '';
+		check_admin_referer( 'axle_agent_approvals_suggestion_' . $key );
 		if ( ! current_user_can( self::settings_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'axle-agent-approvals' ), 403 );
 		}
 
 		$suggestion = $this->suggestions->find( $key );
 		$rule       = $suggestion ? $this->suggestions->accept( $suggestion, get_current_user_id() ) : null;
 		if ( ! $rule ) {
-			$this->back( self::url( 'requests' ), 'error', __( 'That suggestion is no longer valid. Nothing was changed.', 'agent-governance' ) );
+			$this->back( self::url( 'requests' ), 'error', __( 'That suggestion is no longer valid. Nothing was changed.', 'axle-agent-approvals' ) );
 		}
 
 		$args = array(
@@ -842,10 +842,10 @@ final class Page implements Service {
 	 * Hides a suggestion for the current user.
 	 */
 	public function handle_dismiss_suggestion(): void {
-		$key = isset( $_POST['agent_governance_suggestion'] ) ? sanitize_key( wp_unslash( $_POST['agent_governance_suggestion'] ) ) : '';
-		check_admin_referer( 'agent_governance_suggestion_' . $key );
+		$key = isset( $_POST['axle_agent_approvals_suggestion'] ) ? sanitize_key( wp_unslash( $_POST['axle_agent_approvals_suggestion'] ) ) : '';
+		check_admin_referer( 'axle_agent_approvals_suggestion_' . $key );
 		if ( ! current_user_can( self::settings_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'axle-agent-approvals' ), 403 );
 		}
 
 		$this->suggestions->dismiss( $key, get_current_user_id() );
@@ -857,9 +857,9 @@ final class Page implements Service {
 	 */
 	public function handle_undo_rule(): void {
 		$id = isset( $_GET[ self::RULE_ARG ] ) ? sanitize_key( wp_unslash( $_GET[ self::RULE_ARG ] ) ) : '';
-		check_admin_referer( 'agent_governance_undo_rule_' . $id );
+		check_admin_referer( 'axle_agent_approvals_undo_rule_' . $id );
 		if ( ! current_user_can( self::settings_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'axle-agent-approvals' ), 403 );
 		}
 
 		$this->settings->delete_rule( $id );
@@ -870,9 +870,9 @@ final class Page implements Service {
 	 * Hides the Get started card for the current user.
 	 */
 	public function handle_dismiss_steps(): void {
-		check_admin_referer( 'agent_governance_dismiss_steps' );
+		check_admin_referer( 'axle_agent_approvals_dismiss_steps' );
 		if ( ! current_user_can( Notifier::capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to see agent activity.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to see agent activity.', 'axle-agent-approvals' ), 403 );
 		}
 
 		update_user_meta( get_current_user_id(), Suggestions::STEPS_META, 1 );
@@ -883,15 +883,15 @@ final class Page implements Service {
 	 * Sends the signed evidence file of a session.
 	 */
 	public function handle_evidence(): void {
-		$session = isset( $_POST['agent_governance_session'] ) ? sanitize_text_field( wp_unslash( $_POST['agent_governance_session'] ) ) : '';
-		check_admin_referer( 'agent_governance_evidence_' . $session );
+		$session = isset( $_POST['axle_agent_approvals_session'] ) ? sanitize_text_field( wp_unslash( $_POST['axle_agent_approvals_session'] ) ) : '';
+		check_admin_referer( 'axle_agent_approvals_evidence_' . $session );
 		if ( ! current_user_can( Notifier::capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to see agent activity.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to see agent activity.', 'axle-agent-approvals' ), 403 );
 		}
 
 		$file = $this->evidence->export( $session );
 		if ( ! $file ) {
-			$this->back( self::url( 'sessions' ), 'error', __( 'No calls in that session.', 'agent-governance' ) );
+			$this->back( self::url( 'sessions' ), 'error', __( 'No calls in that session.', 'axle-agent-approvals' ) );
 		}
 
 		nocache_headers();

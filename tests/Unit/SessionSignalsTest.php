@@ -2,13 +2,13 @@
 /**
  * Tests for the reports from Axle Sessions that expire held requests.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\SessionSignals;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\SessionSignals;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
@@ -61,7 +61,7 @@ final class SessionSignalsTest extends AgentTestCase {
 
 	public function test_a_report_under_the_new_name_expires_the_waiting_requests_too(): void {
 		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 7 ) ) );
-		Actions\expectDone( 'agent_governance_requests_expired_for_user' )->once()->with( 2, 1, 'signed_out_everywhere' );
+		Actions\expectDone( 'axle_agent_approvals_requests_expired_for_user' )->once()->with( 2, 1, 'signed_out_everywhere' );
 
 		$this->do_action_stub( 'axle_sessions_user_signed_out_everywhere', 2, 3, 'self' );
 
@@ -70,7 +70,7 @@ final class SessionSignalsTest extends AgentTestCase {
 
 	public function test_a_not_me_report_expires_the_users_waiting_requests(): void {
 		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 7 ) ) );
-		Actions\expectDone( 'agent_governance_requests_expired_for_user' )->once()->with( 2, 1, 'not_me' );
+		Actions\expectDone( 'axle_agent_approvals_requests_expired_for_user' )->once()->with( 2, 1, 'not_me' );
 
 		$this->do_action_stub( 'user_session_manager_not_me_reported', 2, array( 'session' => 'x' ) );
 
@@ -89,7 +89,7 @@ final class SessionSignalsTest extends AgentTestCase {
 
 	public function test_signing_out_everywhere_expires_them_too(): void {
 		$this->wpdb->returns['get_results'][] = array( $this->request_row( array( 'id' => 7 ) ), $this->request_row( array( 'id' => 8 ) ) );
-		Actions\expectDone( 'agent_governance_requests_expired_for_user' )->once()->with( 2, 2, 'signed_out_everywhere' );
+		Actions\expectDone( 'axle_agent_approvals_requests_expired_for_user' )->once()->with( 2, 2, 'signed_out_everywhere' );
 
 		$this->do_action_stub( 'user_session_manager_user_signed_out_everywhere', 2, 3, 'self' );
 
@@ -98,7 +98,7 @@ final class SessionSignalsTest extends AgentTestCase {
 	}
 
 	public function test_a_user_with_nothing_waiting_changes_nothing(): void {
-		Actions\expectDone( 'agent_governance_requests_expired_for_user' )->never();
+		Actions\expectDone( 'axle_agent_approvals_requests_expired_for_user' )->never();
 
 		$this->do_action_stub( 'user_session_manager_user_signed_out_everywhere', 9, 0, '' );
 
@@ -106,7 +106,7 @@ final class SessionSignalsTest extends AgentTestCase {
 	}
 
 	public function test_the_filter_can_turn_it_off(): void {
-		Filters\expectApplied( 'agent_governance_expire_on_session_report' )->once()->with( true, 2, 'not_me' )->andReturn( false );
+		Filters\expectApplied( 'axle_agent_approvals_expire_on_session_report' )->once()->with( true, 2, 'not_me' )->andReturn( false );
 
 		$this->do_action_stub( 'user_session_manager_not_me_reported', 2, array() );
 

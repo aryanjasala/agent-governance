@@ -3,14 +3,14 @@
  * Tests for the approver capability: the fallback, the notice, restore, and
  * removal on deactivation.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Capability;
-use AryanX\Axle\AgentGovernance\Health\SiteHealth;
-use AryanX\Axle\AgentGovernance\Schema;
+use AryanX\Axle\AgentApprovals\Capability;
+use AryanX\Axle\AgentApprovals\Health\SiteHealth;
+use AryanX\Axle\AgentApprovals\Schema;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
@@ -36,7 +36,7 @@ final class CapabilityTest extends AgentTestCase {
 
 		$this->assertSame( 10, has_filter( 'map_meta_cap', array( $capability, 'map' ) ) );
 		$this->assertSame( 10, has_action( 'admin_notices', array( $capability, 'notice' ) ) );
-		$this->assertSame( 10, has_action( 'admin_post_agent_governance_restore_capability', array( $capability, 'handle_restore' ) ) );
+		$this->assertSame( 10, has_action( 'admin_post_axle_agent_approvals_restore_capability', array( $capability, 'handle_restore' ) ) );
 	}
 
 	public function test_while_a_role_has_it_the_capability_is_left_alone(): void {
@@ -56,15 +56,15 @@ final class CapabilityTest extends AgentTestCase {
 
 	public function test_the_fallback_capability_filter(): void {
 		$this->strip();
-		Filters\expectApplied( 'agent_governance_fallback_capability' )->once()->with( 'manage_options' )->andReturn( 'manage_network' );
+		Filters\expectApplied( 'axle_agent_approvals_fallback_capability' )->once()->with( 'manage_options' )->andReturn( 'manage_network' );
 		$this->assertSame( array( 'manage_network' ), ( new Capability() )->map( array(), Schema::CAPABILITY ) );
 
-		Filters\expectApplied( 'agent_governance_fallback_capability' )->once()->andReturn( '' );
+		Filters\expectApplied( 'axle_agent_approvals_fallback_capability' )->once()->andReturn( '' );
 		$this->assertSame( 'manage_options', Capability::fallback(), 'An empty value cannot leave the site without an approver.' );
 	}
 
 	public function test_a_filtered_approver_capability_gets_the_fallback_too(): void {
-		Filters\expectApplied( 'agent_governance_approver_capability' )->andReturn( 'approve_agents' );
+		Filters\expectApplied( 'axle_agent_approvals_approver_capability' )->andReturn( 'approve_agents' );
 
 		$this->assertSame( array( 'manage_options' ), ( new Capability() )->map( array( 'approve_agents' ), 'approve_agents' ) );
 	}
@@ -93,7 +93,7 @@ final class CapabilityTest extends AgentTestCase {
 				return $this->roles->get_role( $name );
 			}
 		);
-		Actions\expectDone( 'agent_governance_capability_restored' )->once()->with( array( 'administrator' ), 3 );
+		Actions\expectDone( 'axle_agent_approvals_capability_restored' )->once()->with( array( 'administrator' ), 3 );
 
 		$this->assertSame( array( 'administrator' ), Capability::restore( 3 ) );
 		$this->assertTrue( Capability::granted() );
@@ -102,8 +102,8 @@ final class CapabilityTest extends AgentTestCase {
 	public function test_deactivating_takes_the_capability_off_and_forgets_the_version(): void {
 		$this->options[ Schema::DB_VERSION_OPTION ] = Schema::DB_VERSION;
 		Functions\expect( 'wp_clear_scheduled_hook' )->once()->with( Schema::CRON_HOOK );
-		Functions\expect( 'wp_clear_scheduled_hook' )->once()->with( 'agent_governance_flush_notifications' );
-		Actions\expectDone( 'agent_governance_capability_removed' )->once()->with( array( 'administrator' ) );
+		Functions\expect( 'wp_clear_scheduled_hook' )->once()->with( 'axle_agent_approvals_flush_notifications' );
+		Actions\expectDone( 'axle_agent_approvals_capability_removed' )->once()->with( array( 'administrator' ) );
 
 		Schema::deactivate();
 
@@ -114,8 +114,8 @@ final class CapabilityTest extends AgentTestCase {
 	public function test_the_remove_on_deactivate_filter_keeps_it(): void {
 		$this->options[ Schema::DB_VERSION_OPTION ] = Schema::DB_VERSION;
 		Functions\when( 'wp_clear_scheduled_hook' )->justReturn( 0 );
-		Filters\expectApplied( 'agent_governance_remove_capability_on_deactivate' )->once()->with( true )->andReturn( false );
-		Actions\expectDone( 'agent_governance_capability_removed' )->never();
+		Filters\expectApplied( 'axle_agent_approvals_remove_capability_on_deactivate' )->once()->with( true )->andReturn( false );
+		Actions\expectDone( 'axle_agent_approvals_capability_removed' )->never();
 
 		Schema::deactivate();
 
@@ -137,7 +137,7 @@ final class CapabilityTest extends AgentTestCase {
 
 	public function test_the_notice_shows_only_while_no_role_has_it(): void {
 		$this->caps['manage_options'] = true;
-		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'tools_page_agent-governance' ) );
+		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'tools_page_axle-agent-approvals' ) );
 		Functions\when( 'esc_url' )->returnArg( 1 );
 		Functions\when( 'wp_nonce_field' )->justReturn( '<input type="hidden" name="_wpnonce" value="n">' );
 		$capability = new Capability();
@@ -151,9 +151,9 @@ final class CapabilityTest extends AgentTestCase {
 		$capability->notice();
 		$html = (string) ob_get_clean();
 
-		$this->assertStringContainsString( 'No role has the agent_governance_approve capability', $html );
+		$this->assertStringContainsString( 'No role has the axle_agent_approvals_approve capability', $html );
 		$this->assertStringContainsString( 'manage_options', $html );
-		$this->assertStringContainsString( 'value="agent_governance_restore_capability"', $html );
+		$this->assertStringContainsString( 'value="axle_agent_approvals_restore_capability"', $html );
 		$this->assertStringContainsString( 'Give it back to Administrator', $html );
 		$this->assertStringContainsString( 'is-dismissible', $html );
 
@@ -165,7 +165,7 @@ final class CapabilityTest extends AgentTestCase {
 
 	public function test_the_notice_message_filter_and_who_sees_it(): void {
 		$this->strip();
-		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'tools_page_agent-governance' ) );
+		Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => 'tools_page_axle-agent-approvals' ) );
 		Functions\when( 'esc_url' )->returnArg( 1 );
 		Functions\when( 'wp_nonce_field' )->justReturn( '' );
 		$capability = new Capability();
@@ -175,7 +175,7 @@ final class CapabilityTest extends AgentTestCase {
 		$this->assertSame( '', ob_get_clean(), 'Only people who manage options see it.' );
 
 		$this->caps['manage_options'] = true;
-		Filters\expectApplied( 'agent_governance_no_approver_message' )->once()->with( Mockery::type( 'string' ) )->andReturn( 'Custom text.' );
+		Filters\expectApplied( 'axle_agent_approvals_no_approver_message' )->once()->with( Mockery::type( 'string' ) )->andReturn( 'Custom text.' );
 		ob_start();
 		$capability->notice();
 		$this->assertStringContainsString( 'Custom text.', (string) ob_get_clean() );
@@ -183,7 +183,7 @@ final class CapabilityTest extends AgentTestCase {
 
 	public function test_approval_emails_go_to_the_stand_ins_while_no_role_has_it(): void {
 		$this->strip();
-		$this->options['agent_governance_settings'] = array( 'email' => true );
+		$this->options['axle_agent_approvals_settings'] = array( 'email' => true );
 		Functions\expect( 'get_users' )->once()->with( Mockery::on( static function ( $args ) { return 'manage_options' === $args['capability']; } ) )->andReturn( array( (object) array( 'ID' => 1, 'user_email' => 'owner@example.com' ) ) ); // phpcs:ignore
 
 		$this->assertSame( array( 'owner@example.com' ), $this->notifier->recipients( $this->request_row() ) );
@@ -192,7 +192,7 @@ final class CapabilityTest extends AgentTestCase {
 	public function test_site_health_is_critical_while_no_role_has_it(): void {
 		$this->strip();
 		Functions\when( 'esc_url' )->returnArg( 1 );
-		$this->wpdb->returns['get_var'] = array( 'wp_agent_governance_log', 'wp_agent_governance_requests', 'wp_agent_governance_posts' );
+		$this->wpdb->returns['get_var'] = array( 'wp_axle_agent_approvals_log', 'wp_axle_agent_approvals_requests', 'wp_axle_agent_approvals_posts' );
 
 		$result = ( new SiteHealth( $this->settings, $this->requests ) )->run();
 

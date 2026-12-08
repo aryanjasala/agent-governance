@@ -2,10 +2,10 @@
 /**
  * The hourly clean-up.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -90,7 +90,7 @@ final class Cleanup implements Service {
 		 *
 		 * @param array $result expired (requests), log (rows deleted) and requests (rows deleted).
 		 */
-		do_action( 'agent_governance_cleaned_up', $result );
+		do_action( 'axle_agent_approvals_cleaned_up', $result );
 
 		return $result;
 	}

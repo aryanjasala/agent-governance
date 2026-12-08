@@ -2,10 +2,10 @@
 /**
  * Read-only query arguments of the screen.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Admin;
+namespace AryanX\Axle\AgentApprovals\Admin;
 
 defined( 'ABSPATH' ) || exit;
 

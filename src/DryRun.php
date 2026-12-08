@@ -2,10 +2,10 @@
 /**
  * Shows what a held call would change, without changing it.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
  * Builds the preview an approver sees: a summary and a before and after per
  * field. REST writes to posts (any post type), terms, users, settings and
  * plugins get one built in. Abilities supply their own through the
- * agent_governance_dry_run filter, since only they know what their input means.
+ * axle_agent_approvals_dry_run filter, since only they know what their input means.
  */
 final class DryRun {
 
@@ -70,7 +70,7 @@ final class DryRun {
 		 * @param array      $call    source (ability or rest), target (ability name or
 		 *                            REST route), method, kind and input.
 		 */
-		$custom = apply_filters( 'agent_governance_dry_run', null, $call );
+		$custom = apply_filters( 'axle_agent_approvals_dry_run', null, $call );
 		if ( is_array( $custom ) ) {
 			return Redactor::preview( self::normalize( $custom + array( 'supported' => true ) ) );
 		}
@@ -89,7 +89,7 @@ final class DryRun {
 		return self::normalize(
 			array(
 				'supported' => false,
-				'summary'   => __( 'No preview for this call.', 'agent-governance' ),
+				'summary'   => __( 'No preview for this call.', 'axle-agent-approvals' ),
 			)
 		);
 	}
@@ -103,11 +103,11 @@ final class DryRun {
 	 * @return array
 	 */
 	public static function ability( string $name, $input ): array {
-		$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( $name ) : null;
+		$ability = Guards\AbilityGuard::find( $name );
 		if ( ! $ability ) {
 			return array(
 				'supported' => false,
-				'summary'   => __( 'No preview for this call.', 'agent-governance' ),
+				'summary'   => __( 'No preview for this call.', 'axle-agent-approvals' ),
 			);
 		}
 
@@ -117,13 +117,13 @@ final class DryRun {
 
 		$summary = '' !== $description
 			/* translators: 1: ability label, 2: what the ability says it does. */
-			? sprintf( __( 'Runs "%1$s": %2$s', 'agent-governance' ), $label, $description )
+			? sprintf( __( 'Runs "%1$s": %2$s', 'axle-agent-approvals' ), $label, $description )
 			/* translators: %s: ability label. */
-			: sprintf( __( 'Runs "%s".', 'agent-governance' ), $label );
+			: sprintf( __( 'Runs "%s".', 'axle-agent-approvals' ), $label );
 
 		/**
 		 * Filters the preview built from an ability's own label and description,
-		 * for abilities that give no preview through agent_governance_dry_run. The
+		 * for abilities that give no preview through axle_agent_approvals_dry_run. The
 		 * approver sees the input next to it.
 		 *
 		 * @param array  $preview supported (false: nothing was computed) and summary.
@@ -131,7 +131,7 @@ final class DryRun {
 		 * @param mixed  $input   Input.
 		 */
 		$preview = (array) apply_filters(
-			'agent_governance_ability_preview',
+			'axle_agent_approvals_ability_preview',
 			array(
 				'supported' => false,
 				'summary'   => $summary,
@@ -172,9 +172,9 @@ final class DryRun {
 				'supported' => true,
 				'summary'   => in_array( (string) ( $params['status'] ?? '' ), array( 'active', 'network-active' ), true )
 					/* translators: %s: plugin slug. */
-					? sprintf( __( 'Installs the plugin "%s" from WordPress.org and activates it.', 'agent-governance' ), $slug )
+					? sprintf( __( 'Installs the plugin "%s" from WordPress.org and activates it.', 'axle-agent-approvals' ), $slug )
 					/* translators: %s: plugin slug. */
-					: sprintf( __( 'Installs the plugin "%s" from WordPress.org.', 'agent-governance' ), $slug ),
+					: sprintf( __( 'Installs the plugin "%s" from WordPress.org.', 'axle-agent-approvals' ), $slug ),
 			);
 		}
 
@@ -219,7 +219,7 @@ final class DryRun {
 			return array(
 				'supported' => true,
 				/* translators: %s: post type name, such as Post. */
-				'summary'   => sprintf( __( 'Creates a new %s.', 'agent-governance' ), $label ),
+				'summary'   => sprintf( __( 'Creates a new %s.', 'axle-agent-approvals' ), $label ),
 				'changes'   => $this->post_changes( null, $params, $type ),
 			);
 		}
@@ -229,7 +229,7 @@ final class DryRun {
 			return array(
 				'supported' => true,
 				/* translators: %d: post ID. */
-				'summary'   => sprintf( __( 'Post %d does not exist, so this call would fail.', 'agent-governance' ), $id ),
+				'summary'   => sprintf( __( 'Post %d does not exist, so this call would fail.', 'axle-agent-approvals' ), $id ),
 			);
 		}
 
@@ -247,11 +247,11 @@ final class DryRun {
 				'supported' => true,
 				'summary'   => $force
 					/* translators: 1: post type name, 2: title. */
-					? sprintf( __( 'Deletes the %1$s "%2$s" permanently. This cannot be rolled back.', 'agent-governance' ), $label, $object['label'] )
+					? sprintf( __( 'Deletes the %1$s "%2$s" permanently. This cannot be rolled back.', 'axle-agent-approvals' ), $label, $object['label'] )
 					/* translators: 1: post type name, 2: title. */
-					: sprintf( __( 'Moves the %1$s "%2$s" to the trash.', 'agent-governance' ), $label, $object['label'] ),
+					: sprintf( __( 'Moves the %1$s "%2$s" to the trash.', 'axle-agent-approvals' ), $label, $object['label'] ),
 				'object'    => $object,
-				'changes'   => $force ? array() : array( self::change( __( 'Status', 'agent-governance' ), self::status_label( $post->post_status ), self::status_label( 'trash' ) ) ),
+				'changes'   => $force ? array() : array( self::change( __( 'Status', 'axle-agent-approvals' ), self::status_label( $post->post_status ), self::status_label( 'trash' ) ) ),
 			);
 		}
 
@@ -261,9 +261,9 @@ final class DryRun {
 			'supported' => true,
 			'summary'   => $changes
 				/* translators: 1: post type name, 2: title, 3: number of fields. */
-				? sprintf( _n( 'Changes %3$d field of the %1$s "%2$s".', 'Changes %3$d fields of the %1$s "%2$s".', count( $changes ), 'agent-governance' ), $label, $object['label'], count( $changes ) )
+				? sprintf( _n( 'Changes %3$d field of the %1$s "%2$s".', 'Changes %3$d fields of the %1$s "%2$s".', count( $changes ), 'axle-agent-approvals' ), $label, $object['label'], count( $changes ) )
 				/* translators: 1: post type name, 2: title. */
-				: sprintf( __( 'Saves the %1$s "%2$s" without changing any field shown here.', 'agent-governance' ), $label, $object['label'] ),
+				: sprintf( __( 'Saves the %1$s "%2$s" without changing any field shown here.', 'axle-agent-approvals' ), $label, $object['label'] ),
 			'object'    => $object,
 			'changes'   => $changes,
 		);
@@ -304,7 +304,7 @@ final class DryRun {
 			$before = $post ? (int) get_post_thumbnail_id( $post ) : 0;
 			$after  = (int) $params['featured_media'];
 			if ( null === $post || $before !== $after ) {
-				$changes[] = self::change( __( 'Featured image', 'agent-governance' ), $before ? (string) $before : '', $after ? (string) $after : '' );
+				$changes[] = self::change( __( 'Featured image', 'axle-agent-approvals' ), $before ? (string) $before : '', $after ? (string) $after : '' );
 			}
 		}
 
@@ -352,7 +352,7 @@ final class DryRun {
 			return array(
 				'supported' => true,
 				/* translators: %d: term ID. */
-				'summary'   => sprintf( __( 'Term %d does not exist, so this call would fail.', 'agent-governance' ), $id ),
+				'summary'   => sprintf( __( 'Term %d does not exist, so this call would fail.', 'axle-agent-approvals' ), $id ),
 			);
 		}
 
@@ -367,7 +367,7 @@ final class DryRun {
 			return array(
 				'supported' => true,
 				/* translators: 1: taxonomy name, 2: term name, 3: number of posts. */
-				'summary'   => sprintf( _n( 'Deletes the %1$s "%2$s", used by %3$d post.', 'Deletes the %1$s "%2$s", used by %3$d posts.', (int) $term->count, 'agent-governance' ), $label, $term->name, (int) $term->count ),
+				'summary'   => sprintf( _n( 'Deletes the %1$s "%2$s", used by %3$d post.', 'Deletes the %1$s "%2$s", used by %3$d posts.', (int) $term->count, 'axle-agent-approvals' ), $label, $term->name, (int) $term->count ),
 				'object'    => $object,
 			);
 		}
@@ -388,9 +388,9 @@ final class DryRun {
 			'supported' => true,
 			'summary'   => $term
 				/* translators: 1: taxonomy name, 2: term name. */
-				? sprintf( __( 'Changes the %1$s "%2$s".', 'agent-governance' ), $label, $term->name )
+				? sprintf( __( 'Changes the %1$s "%2$s".', 'axle-agent-approvals' ), $label, $term->name )
 				/* translators: %s: taxonomy name, such as Category. */
-				: sprintf( __( 'Creates a new %s.', 'agent-governance' ), $label ),
+				: sprintf( __( 'Creates a new %s.', 'axle-agent-approvals' ), $label ),
 			'object'    => $object,
 			'changes'   => $changes,
 		);
@@ -410,7 +410,7 @@ final class DryRun {
 			return array(
 				'supported' => true,
 				/* translators: %d: user ID. */
-				'summary'   => sprintf( __( 'User %d does not exist, so this call would fail.', 'agent-governance' ), $user_id ),
+				'summary'   => sprintf( __( 'User %d does not exist, so this call would fail.', 'axle-agent-approvals' ), $user_id ),
 			);
 		}
 
@@ -428,9 +428,9 @@ final class DryRun {
 				'supported' => true,
 				'summary'   => $reassign
 					/* translators: 1: user login, 2: user ID the content goes to. */
-					? sprintf( __( 'Deletes the user "%1$s" and gives their content to user %2$d.', 'agent-governance' ), $user->user_login, $reassign )
+					? sprintf( __( 'Deletes the user "%1$s" and gives their content to user %2$d.', 'axle-agent-approvals' ), $user->user_login, $reassign )
 					/* translators: %s: user login. */
-					: sprintf( __( 'Deletes the user "%s".', 'agent-governance' ), $user->user_login ),
+					: sprintf( __( 'Deletes the user "%s".', 'axle-agent-approvals' ), $user->user_login ),
 				'object'    => $object,
 			);
 		}
@@ -441,7 +441,7 @@ final class DryRun {
 				continue;
 			}
 			if ( 'password' === $field ) {
-				$changes[] = self::change( __( 'Password', 'agent-governance' ), Redactor::MASK, __( '[new password]', 'agent-governance' ) );
+				$changes[] = self::change( __( 'Password', 'axle-agent-approvals' ), Redactor::MASK, __( '[new password]', 'axle-agent-approvals' ) );
 				continue;
 			}
 			$before = (string) $user->$property;
@@ -454,14 +454,14 @@ final class DryRun {
 			$before = array_map( 'strval', (array) $user->roles );
 			$after  = array_map( 'strval', (array) $params['roles'] );
 			if ( $before !== $after ) {
-				$changes[] = self::change( __( 'Roles', 'agent-governance' ), self::role_names( $before ), self::role_names( $after ) );
+				$changes[] = self::change( __( 'Roles', 'axle-agent-approvals' ), self::role_names( $before ), self::role_names( $after ) );
 			}
 		}
 
 		return array(
 			'supported' => true,
 			/* translators: %s: user login. */
-			'summary'   => sprintf( __( 'Changes the user "%s".', 'agent-governance' ), $user->user_login ),
+			'summary'   => sprintf( __( 'Changes the user "%s".', 'axle-agent-approvals' ), $user->user_login ),
 			'object'    => $object,
 			'changes'   => $changes,
 		);
@@ -515,8 +515,8 @@ final class DryRun {
 			'supported' => true,
 			'summary'   => $changes
 				/* translators: %d: number of settings. */
-				? sprintf( _n( 'Changes %d site setting.', 'Changes %d site settings.', count( $changes ), 'agent-governance' ), count( $changes ) )
-				: __( 'Saves the site settings without changing any of them.', 'agent-governance' ),
+				? sprintf( _n( 'Changes %d site setting.', 'Changes %d site settings.', count( $changes ), 'axle-agent-approvals' ), count( $changes ) )
+				: __( 'Saves the site settings without changing any of them.', 'axle-agent-approvals' ),
 			'changes'   => $changes,
 		);
 	}
@@ -539,7 +539,7 @@ final class DryRun {
 		 * @param string[] $options Option names. Default the core settings of
 		 *                          Settings > General, Writing and Reading.
 		 */
-		$safe = (array) apply_filters( 'agent_governance_preview_settings', $core );
+		$safe = (array) apply_filters( 'axle_agent_approvals_preview_settings', $core );
 
 		return in_array( $option, $safe, true ) || 'boolean' === ( $args['type'] ?? '' );
 	}
@@ -568,7 +568,7 @@ final class DryRun {
 		}
 
 		/* translators: %d: number of characters. */
-		return sprintf( _n( '(not shown, %d character)', '(not shown, %d characters)', strlen( $value ), 'agent-governance' ), strlen( $value ) );
+		return sprintf( _n( '(not shown, %d character)', '(not shown, %d characters)', strlen( $value ), 'axle-agent-approvals' ), strlen( $value ) );
 	}
 
 	/**
@@ -593,28 +593,28 @@ final class DryRun {
 			return array(
 				'supported' => true,
 				/* translators: %s: plugin name. */
-				'summary'   => sprintf( __( 'Deletes the plugin "%s" and its files.', 'agent-governance' ), $name ),
+				'summary'   => sprintf( __( 'Deletes the plugin "%s" and its files.', 'axle-agent-approvals' ), $name ),
 			);
 		}
 
 		$changes = array();
 		if ( isset( $params['status'] ) ) {
 			$labels = array(
-				'active'         => __( 'Active', 'agent-governance' ),
-				'inactive'       => __( 'Inactive', 'agent-governance' ),
-				'network-active' => __( 'Network active', 'agent-governance' ),
+				'active'         => __( 'Active', 'axle-agent-approvals' ),
+				'inactive'       => __( 'Inactive', 'axle-agent-approvals' ),
+				'network-active' => __( 'Network active', 'axle-agent-approvals' ),
 			);
 			$before = $active ? 'active' : 'inactive';
 			$after  = (string) $params['status'];
 			if ( $before !== $after ) {
-				$changes[] = self::change( __( 'Status', 'agent-governance' ), $labels[ $before ], $labels[ $after ] ?? $after );
+				$changes[] = self::change( __( 'Status', 'axle-agent-approvals' ), $labels[ $before ], $labels[ $after ] ?? $after );
 			}
 		}
 
 		return array(
 			'supported' => true,
 			/* translators: %s: plugin name. */
-			'summary'   => sprintf( __( 'Changes the plugin "%s".', 'agent-governance' ), $name ),
+			'summary'   => sprintf( __( 'Changes the plugin "%s".', 'axle-agent-approvals' ), $name ),
 			'changes'   => $changes,
 		);
 	}

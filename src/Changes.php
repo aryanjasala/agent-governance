@@ -2,10 +2,10 @@
 /**
  * Records what agent calls do to posts, so a session can be rolled back.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -56,7 +56,7 @@ final class Changes implements Service {
 		 *
 		 * @param string[] $types Default revision, customize_changeset, oembed_cache and user_request.
 		 */
-		$types = (array) apply_filters( 'agent_governance_untracked_post_types', array( 'revision', 'customize_changeset', 'oembed_cache', 'user_request' ) );
+		$types = (array) apply_filters( 'axle_agent_approvals_untracked_post_types', array( 'revision', 'customize_changeset', 'oembed_cache', 'user_request' ) );
 
 		return array_map( 'strval', $types );
 	}

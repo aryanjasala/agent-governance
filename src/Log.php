@@ -2,10 +2,10 @@
 /**
  * The audit log of agent calls.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Log {
 
-	public const CACHE_GROUP = 'agent_governance';
+	public const CACHE_GROUP = 'axle_agent_approvals';
 
 	/**
 	 * Latest session per identity in this request.
@@ -38,7 +38,7 @@ final class Log {
 		 *
 		 * @param int $seconds Default 30 minutes. 60 to one week.
 		 */
-		return max( MINUTE_IN_SECONDS, min( WEEK_IN_SECONDS, (int) apply_filters( 'agent_governance_session_gap', 30 * MINUTE_IN_SECONDS ) ) );
+		return max( MINUTE_IN_SECONDS, min( WEEK_IN_SECONDS, (int) apply_filters( 'axle_agent_approvals_session_gap', 30 * MINUTE_IN_SECONDS ) ) );
 	}
 
 	/**
@@ -105,7 +105,7 @@ final class Log {
 		 *                   via, source, target, method, kind, decision, reason,
 		 *                   result, request_id, duration_ms, ip, input and changes (JSON).
 		 */
-		do_action( 'agent_governance_call_logged', $row );
+		do_action( 'axle_agent_approvals_call_logged', $row );
 
 		return $row['id'];
 	}
@@ -415,7 +415,7 @@ final class Log {
 
 		if ( 0 === strpos( (string) $row['identity'], 'app:' ) ) {
 			/* translators: 1: application password name, 2: user login. */
-			return $login ? sprintf( __( '%1$s (%2$s)', 'agent-governance' ), $agent, $login ) : $agent;
+			return $login ? sprintf( __( '%1$s (%2$s)', 'axle-agent-approvals' ), $agent, $login ) : $agent;
 		}
 
 		return '' !== $agent ? $agent : (string) $row['identity'];

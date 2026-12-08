@@ -2,12 +2,12 @@
 /**
  * The approver capability: who has it, and what happens when nobody does.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
-use AryanX\Axle\AgentGovernance\Admin\Page;
+use AryanX\Axle\AgentApprovals\Admin\Page;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Capability implements Service {
 
-	public const RESTORE_ACTION = 'agent_governance_restore_capability';
+	public const RESTORE_ACTION = 'axle_agent_approvals_restore_capability';
 
 	/**
 	 * Adds the fallback, the notice and the restore handler.
@@ -47,7 +47,7 @@ final class Capability implements Service {
 		 *
 		 * @param string $capability Default manage_options.
 		 */
-		$cap = trim( (string) apply_filters( 'agent_governance_fallback_capability', 'manage_options' ) );
+		$cap = trim( (string) apply_filters( 'axle_agent_approvals_fallback_capability', 'manage_options' ) );
 
 		return '' !== $cap ? $cap : 'manage_options';
 	}
@@ -156,12 +156,12 @@ final class Capability implements Service {
 
 		/**
 		 * Fires after the approver capability was given back to the approver roles,
-		 * from the admin notice or `wp agent-governance restore-capability`.
+		 * from the admin notice or `wp axle-agent-approvals restore-capability`.
 		 *
 		 * @param string[] $roles   Roles that got it.
 		 * @param int      $user_id Who did it.
 		 */
-		do_action( 'agent_governance_capability_restored', $roles, $user_id );
+		do_action( 'axle_agent_approvals_capability_restored', $roles, $user_id );
 
 		return $roles;
 	}
@@ -177,7 +177,7 @@ final class Capability implements Service {
 
 		$message = sprintf(
 			/* translators: 1: capability name, 2: fallback capability name. */
-			__( 'No role has the %1$s capability any more, so nobody is set up to approve AI agent calls. Until a role has it again, anyone with the %2$s capability approves them.', 'agent-governance' ),
+			__( 'No role has the %1$s capability any more, so nobody is set up to approve AI agent calls. Until a role has it again, anyone with the %2$s capability approves them.', 'axle-agent-approvals' ),
 			Notifier::capability(),
 			self::fallback()
 		);
@@ -187,10 +187,10 @@ final class Capability implements Service {
 		 *
 		 * @param string $message Message. Plain text.
 		 */
-		$message = (string) apply_filters( 'agent_governance_no_approver_message', $message );
+		$message = (string) apply_filters( 'axle_agent_approvals_no_approver_message', $message );
 
 		printf(
-			'<div class="notice notice-error is-dismissible agent-governance-no-approver"><p>%1$s</p><form method="post" action="%2$s"><input type="hidden" name="action" value="%3$s">',
+			'<div class="notice notice-error is-dismissible axle-agent-approvals-no-approver"><p>%1$s</p><form method="post" action="%2$s"><input type="hidden" name="action" value="%3$s">',
 			esc_html( $message ),
 			esc_url( admin_url( 'admin-post.php' ) ),
 			esc_attr( self::RESTORE_ACTION )
@@ -212,7 +212,7 @@ final class Capability implements Service {
 		}
 
 		/* translators: %s: role names, such as "Administrator". */
-		return sprintf( __( 'Give it back to %s', 'agent-governance' ), implode( ', ', $names ) );
+		return sprintf( __( 'Give it back to %s', 'axle-agent-approvals' ), implode( ', ', $names ) );
 	}
 
 	/**
@@ -221,7 +221,7 @@ final class Capability implements Service {
 	public function handle_restore(): void {
 		check_admin_referer( self::RESTORE_ACTION );
 		if ( ! current_user_can( Page::settings_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to change who approves agent calls.', 'agent-governance' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to change who approves agent calls.', 'axle-agent-approvals' ), 403 );
 		}
 
 		self::restore( get_current_user_id() );

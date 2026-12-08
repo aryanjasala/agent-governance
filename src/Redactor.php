@@ -2,10 +2,10 @@
 /**
  * Keeps secrets out of the log, the queue, previews and every message, and big payloads small.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -55,7 +55,7 @@ final class Redactor {
 		 *
 		 * @param string[] $keys Key names.
 		 */
-		$keys = (array) apply_filters( 'agent_governance_redact_keys', self::KEYS );
+		$keys = (array) apply_filters( 'axle_agent_approvals_redact_keys', self::KEYS );
 
 		return array_values( array_filter( array_map( array( self::class, 'normalize' ), $keys ) ) );
 	}
@@ -87,7 +87,7 @@ final class Redactor {
 		 *
 		 * @param string[] $patterns Regular expressions.
 		 */
-		return array_values( array_filter( array_map( 'strval', (array) apply_filters( 'agent_governance_redact_patterns', $patterns ) ) ) );
+		return array_values( array_filter( array_map( 'strval', (array) apply_filters( 'axle_agent_approvals_redact_patterns', $patterns ) ) ) );
 	}
 
 	/**

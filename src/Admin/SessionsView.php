@@ -2,13 +2,13 @@
 /**
  * The Sessions tab: review and roll back an agent session.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Admin;
+namespace AryanX\Axle\AgentApprovals\Admin;
 
-use AryanX\Axle\AgentGovernance\Log;
-use AryanX\Axle\AgentGovernance\Rollback;
+use AryanX\Axle\AgentApprovals\Log;
+use AryanX\Axle\AgentApprovals\Rollback;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -47,38 +47,38 @@ final class SessionsView {
 	 * Renders the list, or one session.
 	 */
 	public function render(): void {
-		$session = Request::text( 'agent_governance_session' );
+		$session = Request::text( 'axle_agent_approvals_session' );
 		if ( '' !== $session ) {
 			$this->render_one( $session );
 			return;
 		}
 
 		/* translators: %s: time span, such as "30 mins". */
-		echo '<p class="axle-intro agent-governance-intro">' . esc_html( sprintf( __( 'A session is one agent\'s calls with no gap longer than %s, or one MCP session. Review a session to see what it changed and roll back its post edits.', 'agent-governance' ), human_time_diff( 0, Log::session_gap() ) ) ) . '</p>';
+		echo '<p class="axle-intro axle-agent-approvals-intro">' . esc_html( sprintf( __( 'A session is one agent\'s calls with no gap longer than %s, or one MCP session. Review a session to see what it changed and roll back its post edits.', 'axle-agent-approvals' ), human_time_diff( 0, Log::session_gap() ) ) ) . '</p>';
 
 		$sessions = $this->log->sessions( array( 'limit' => Page::per_page() ) );
 
 		$columns = array(
-			'agent'       => __( 'Agent', 'agent-governance' ),
-			'started'     => __( 'Started', 'agent-governance' ),
-			'last'        => __( 'Last call', 'agent-governance' ),
-			'calls'       => __( 'Calls', 'agent-governance' ),
-			'writes'      => __( 'Writes', 'agent-governance' ),
-			'rolled_back' => __( 'Rolled back', 'agent-governance' ),
+			'agent'       => __( 'Agent', 'axle-agent-approvals' ),
+			'started'     => __( 'Started', 'axle-agent-approvals' ),
+			'last'        => __( 'Last call', 'axle-agent-approvals' ),
+			'calls'       => __( 'Calls', 'axle-agent-approvals' ),
+			'writes'      => __( 'Writes', 'axle-agent-approvals' ),
+			'rolled_back' => __( 'Rolled back', 'axle-agent-approvals' ),
 		);
 
 		if ( ! $sessions ) {
-			echo '<div class="axle-empty agent-governance-empty"><p>' . esc_html__( 'No agent sessions yet. A session appears here once an agent has made a call.', 'agent-governance' ) . '</p></div>';
+			echo '<div class="axle-empty axle-agent-approvals-empty"><p>' . esc_html__( 'No agent sessions yet. A session appears here once an agent has made a call.', 'axle-agent-approvals' ) . '</p></div>';
 			return;
 		}
 
-		printf( '<div class="axle-scroll" tabindex="0" role="region" aria-label="%s">', esc_attr__( 'Agent sessions', 'agent-governance' ) );
-		echo '<table class="widefat striped agent-governance-table agent-governance-stack agent-governance-sessions"><thead><tr>';
+		printf( '<div class="axle-scroll" tabindex="0" role="region" aria-label="%s">', esc_attr__( 'Agent sessions', 'axle-agent-approvals' ) );
+		echo '<table class="widefat striped axle-agent-approvals-table axle-agent-approvals-stack axle-agent-approvals-sessions"><thead><tr>';
 		foreach ( $columns as $heading ) {
 			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
 		}
 		// The last column only holds the Review button, so its heading is for screen readers.
-		echo '<th scope="col"><span class="screen-reader-text">' . esc_html__( 'Actions', 'agent-governance' ) . '</span></th>';
+		echo '<th scope="col"><span class="screen-reader-text">' . esc_html__( 'Actions', 'axle-agent-approvals' ) . '</span></th>';
 		echo '</tr></thead><tbody>';
 
 		foreach ( $sessions as $row ) {
@@ -89,9 +89,9 @@ final class SessionsView {
 				wp_kses( Display::time( (string) $row['last'] ), Display::allowed_html() ),
 				(int) $row['calls'],
 				(int) $row['writes'],
-				wp_kses( Display::time( (string) $row['rolled_back'], __( 'Not rolled back', 'agent-governance' ) ), Display::allowed_html() ),
-				esc_url( Page::url( 'sessions', array( 'agent_governance_session' => (string) $row['session'] ) ) ),
-				esc_html__( 'Review', 'agent-governance' ),
+				wp_kses( Display::time( (string) $row['rolled_back'], __( 'Not rolled back', 'axle-agent-approvals' ) ), Display::allowed_html() ),
+				esc_url( Page::url( 'sessions', array( 'axle_agent_approvals_session' => (string) $row['session'] ) ) ),
+				esc_html__( 'Review', 'axle-agent-approvals' ),
 				esc_attr( $columns['agent'] ),
 				esc_attr( $columns['started'] ),
 				esc_attr( $columns['last'] ),
@@ -111,34 +111,34 @@ final class SessionsView {
 	private function render_one( string $session ): void {
 		$rows = $this->log->session_rows( $session );
 
-		printf( '<p><a href="%1$s">%2$s %3$s</a></p>', esc_url( Page::url( 'sessions' ) ), esc_html( Display::back_arrow() ), esc_html__( 'All sessions', 'agent-governance' ) );
+		printf( '<p><a href="%1$s">%2$s %3$s</a></p>', esc_url( Page::url( 'sessions' ) ), esc_html( Display::back_arrow() ), esc_html__( 'All sessions', 'axle-agent-approvals' ) );
 		if ( ! $rows ) {
-			echo '<p>' . esc_html__( 'No calls in this session.', 'agent-governance' ) . '</p>';
+			echo '<p>' . esc_html__( 'No calls in this session.', 'axle-agent-approvals' ) . '</p>';
 			return;
 		}
 
 		$first = $rows[0];
 		printf(
-			'<h2 class="agent-governance-session-title">%1$s</h2><p class="axle-muted">%2$s</p>',
-			esc_html( sprintf( /* translators: %s: agent name. */ __( 'Session of %s', 'agent-governance' ), Log::identity_label( $first ) ) ),
-			esc_html( sprintf( /* translators: %d: number of calls. */ _n( '%d call in this session.', '%d calls in this session.', count( $rows ), 'agent-governance' ), count( $rows ) ) )
+			'<h2 class="axle-agent-approvals-session-title">%1$s</h2><p class="axle-muted">%2$s</p>',
+			esc_html( sprintf( /* translators: %s: agent name. */ __( 'Session of %s', 'axle-agent-approvals' ), Log::identity_label( $first ) ) ),
+			esc_html( sprintf( /* translators: %d: number of calls. */ _n( '%d call in this session.', '%d calls in this session.', count( $rows ), 'axle-agent-approvals' ), count( $rows ) ) )
 		);
 
 		$plan = $this->rollback->plan( $rows );
 
-		echo '<div class="agent-governance-columns"><div class="agent-governance-main">';
-		echo '<div class="axle-card axle-card--danger agent-governance-card agent-governance-plan"><h3 class="axle-card__title">' . esc_html__( 'Roll back', 'agent-governance' ) . '</h3>';
+		echo '<div class="axle-agent-approvals-columns"><div class="axle-agent-approvals-main">';
+		echo '<div class="axle-card axle-card--danger axle-agent-approvals-card axle-agent-approvals-plan"><h3 class="axle-card__title">' . esc_html__( 'Roll back', 'axle-agent-approvals' ) . '</h3>';
 
 		if ( ! $plan['posts'] && ! $plan['other'] ) {
-			echo '<p>' . esc_html__( 'Nothing to roll back: this session only read, or was rolled back already.', 'agent-governance' ) . '</p>';
+			echo '<p>' . esc_html__( 'Nothing to roll back: this session only read, or was rolled back already.', 'axle-agent-approvals' ) . '</p>';
 		}
 
 		if ( $plan['posts'] ) {
-			printf( '<div class="axle-scroll" tabindex="0" role="region" aria-label="%s">', esc_attr__( 'Posts this session changed', 'agent-governance' ) );
-			echo '<table class="widefat agent-governance-plan-posts"><thead><tr><th scope="col">' . esc_html__( 'Post', 'agent-governance' ) . '</th><th scope="col">' . esc_html__( 'Rolling back', 'agent-governance' ) . '</th></tr></thead><tbody>';
+			printf( '<div class="axle-scroll" tabindex="0" role="region" aria-label="%s">', esc_attr__( 'Posts this session changed', 'axle-agent-approvals' ) );
+			echo '<table class="widefat axle-agent-approvals-plan-posts"><thead><tr><th scope="col">' . esc_html__( 'Post', 'axle-agent-approvals' ) . '</th><th scope="col">' . esc_html__( 'Rolling back', 'axle-agent-approvals' ) . '</th></tr></thead><tbody>';
 			foreach ( $plan['posts'] as $item ) {
 				$link = get_edit_post_link( (int) $item['post_id'] );
-				printf( '<tr class="%1$s"><td>', esc_attr( $item['possible'] ? 'agent-governance-plan-ok' : 'agent-governance-plan-skip' ) );
+				printf( '<tr class="%1$s"><td>', esc_attr( $item['possible'] ? 'axle-agent-approvals-plan-ok' : 'axle-agent-approvals-plan-skip' ) );
 				if ( $link ) {
 					printf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( (string) $item['title'] ) );
 				} else {
@@ -150,14 +150,14 @@ final class SessionsView {
 		}
 
 		if ( $plan['other'] ) {
-			echo '<h4>' . esc_html__( 'Not reversible here', 'agent-governance' ) . '</h4><ul class="agent-governance-other">';
+			echo '<h4>' . esc_html__( 'Not reversible here', 'axle-agent-approvals' ) . '</h4><ul class="axle-agent-approvals-other">';
 			foreach ( $plan['other'] as $other ) {
-				printf( '<li>%1$s <span class="agent-governance-sub">%2$s</span></li>', wp_kses( Display::call( $other + array( 'source' => 'rest' ) ), Display::allowed_html() ), esc_html( (string) $other['note'] ) );
+				printf( '<li>%1$s <span class="axle-agent-approvals-sub">%2$s</span></li>', wp_kses( Display::call( $other + array( 'source' => 'rest' ) ), Display::allowed_html() ), esc_html( (string) $other['note'] ) );
 			}
 			echo '</ul>';
 			$undo = Rollback::undo_url();
 			if ( '' !== $undo ) {
-				printf( '<p><a href="%1$s">%2$s</a></p>', esc_url( $undo ), esc_html__( 'Undo these in Activity Log with Undo', 'agent-governance' ) );
+				printf( '<p><a href="%1$s">%2$s</a></p>', esc_url( $undo ), esc_html__( 'Undo these in Activity Log with Undo', 'axle-agent-approvals' ) );
 			}
 		}
 
@@ -169,32 +169,32 @@ final class SessionsView {
 		);
 		if ( $possible ) {
 			printf(
-				'<form method="post" action="%1$s"><input type="hidden" name="action" value="agent_governance_rollback"><input type="hidden" name="agent_governance_session" value="%2$s">',
+				'<form method="post" action="%1$s"><input type="hidden" name="action" value="axle_agent_approvals_rollback"><input type="hidden" name="axle_agent_approvals_session" value="%2$s">',
 				esc_url( admin_url( 'admin-post.php' ) ),
 				esc_attr( $session )
 			);
-			wp_nonce_field( 'agent_governance_rollback_' . $session );
+			wp_nonce_field( 'axle_agent_approvals_rollback_' . $session );
 			printf(
-				'<p><button type="submit" class="button axle-button--danger agent-governance-rollback" data-agent-governance-confirm="%1$s" data-agent-governance-action="rollback">%2$s</button></p></form>',
-				esc_attr__( 'This restores or trashes the posts listed above. Restored posts go back to how they were before the agent changed them, and trashed posts can be restored from the trash. Rolling back again is not possible.', 'agent-governance' ),
-				esc_html__( 'Roll back session', 'agent-governance' )
+				'<p><button type="submit" class="button axle-button--danger axle-agent-approvals-rollback" data-axle-agent-approvals-confirm="%1$s" data-axle-agent-approvals-action="rollback">%2$s</button></p></form>',
+				esc_attr__( 'This restores or trashes the posts listed above. Restored posts go back to how they were before the agent changed them, and trashed posts can be restored from the trash. Rolling back again is not possible.', 'axle-agent-approvals' ),
+				esc_html__( 'Roll back session', 'axle-agent-approvals' )
 			);
 		}
-		echo '</div></div><div class="agent-governance-side">';
+		echo '</div></div><div class="axle-agent-approvals-side">';
 
-		echo '<div class="axle-card agent-governance-card"><h3 class="axle-card__title">' . esc_html__( 'Evidence', 'agent-governance' ) . '</h3>';
-		echo '<p class="description">' . esc_html__( 'A JSON file of these calls, what was decided for each, who approved and how long it took. This site signs it, so it can check later that the file did not change. Inputs and results are not in it.', 'agent-governance' ) . '</p>';
+		echo '<div class="axle-card axle-agent-approvals-card"><h3 class="axle-card__title">' . esc_html__( 'Evidence', 'axle-agent-approvals' ) . '</h3>';
+		echo '<p class="description">' . esc_html__( 'A JSON file of these calls, what was decided for each, who approved and how long it took. This site signs it, so it can check later that the file did not change. Inputs and results are not in it.', 'axle-agent-approvals' ) . '</p>';
 		printf(
-			'<form method="post" action="%1$s"><input type="hidden" name="action" value="agent_governance_evidence"><input type="hidden" name="agent_governance_session" value="%2$s">',
+			'<form method="post" action="%1$s"><input type="hidden" name="action" value="axle_agent_approvals_evidence"><input type="hidden" name="axle_agent_approvals_session" value="%2$s">',
 			esc_url( admin_url( 'admin-post.php' ) ),
 			esc_attr( $session )
 		);
-		wp_nonce_field( 'agent_governance_evidence_' . $session );
-		printf( '<p><button type="submit" class="button">%1$s</button></p></form></div>', esc_html__( 'Download signed evidence', 'agent-governance' ) );
+		wp_nonce_field( 'axle_agent_approvals_evidence_' . $session );
+		printf( '<p><button type="submit" class="button">%1$s</button></p></form></div>', esc_html__( 'Download signed evidence', 'axle-agent-approvals' ) );
 
-		echo '<div class="axle-card agent-governance-card"><h3 class="axle-card__title">' . esc_html__( 'Calls', 'agent-governance' ) . '</h3><ol class="agent-governance-calls">';
+		echo '<div class="axle-card axle-agent-approvals-card"><h3 class="axle-card__title">' . esc_html__( 'Calls', 'axle-agent-approvals' ) . '</h3><ol class="axle-agent-approvals-calls">';
 		foreach ( $rows as $row ) {
-			printf( '<li>%1$s %2$s <span class="agent-governance-sub">%3$s</span></li>', wp_kses( Display::badge( (string) $row['decision'] ), Display::allowed_html() ), wp_kses( Display::call( $row ), Display::allowed_html() ), wp_kses( Display::time( (string) $row['created'] ), Display::allowed_html() ) );
+			printf( '<li>%1$s %2$s <span class="axle-agent-approvals-sub">%3$s</span></li>', wp_kses( Display::badge( (string) $row['decision'] ), Display::allowed_html() ), wp_kses( Display::call( $row ), Display::allowed_html() ), wp_kses( Display::time( (string) $row['created'] ), Display::allowed_html() ) );
 		}
 		echo '</ol></div>';
 

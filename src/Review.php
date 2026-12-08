@@ -2,12 +2,12 @@
 /**
  * Whether a person may look at, and decide, what a held request touches.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
-use AryanX\Axle\AgentGovernance\Guards\AbilityGuard;
+use AryanX\Axle\AgentApprovals\Guards\AbilityGuard;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -42,13 +42,13 @@ final class Review {
 		 * Filters whether a user may see what a held request touches and decide it.
 		 *
 		 * The built-in check needs the capabilities from Review::caps() for what
-		 * the call would do. To change those, use agent_governance_approval_caps.
+		 * the call would do. To change those, use axle_agent_approvals_approval_caps.
 		 *
 		 * @param bool  $allowed Whether they may.
 		 * @param array $request The request row.
 		 * @param int   $user_id The user.
 		 */
-		return (bool) apply_filters( 'agent_governance_can_review_request', $allowed, $request, $user_id );
+		return (bool) apply_filters( 'axle_agent_approvals_can_review_request', $allowed, $request, $user_id );
 	}
 
 	/**
@@ -79,7 +79,7 @@ final class Review {
 		 * @param array[]|null $caps    Each a capability and its arguments, as for user_can().
 		 * @param array        $request The request row.
 		 */
-		$caps = apply_filters( 'agent_governance_approval_caps', $caps, $request );
+		$caps = apply_filters( 'axle_agent_approvals_approval_caps', $caps, $request );
 
 		return is_array( $caps ) ? array_values( array_filter( $caps, 'is_array' ) ) : null;
 	}
@@ -284,7 +284,7 @@ final class Review {
 		$input = json_decode( (string) ( $request['input'] ?? '' ), true );
 
 		if ( 'ability' === ( $request['source'] ?? '' ) ) {
-			$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( (string) $request['target'] ) : null;
+			$ability = AbilityGuard::find( (string) $request['target'] );
 
 			return ! $ability || self::as_user(
 				$user_id,
