@@ -2,7 +2,7 @@
 Contributors: aryanjasala
 Tags: ai, mcp, approval, audit log, security
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 1.0.0
 License: GPLv2 or later
@@ -15,6 +15,20 @@ Hold risky AI agent actions until a person approves them, see what they would ch
 AI agents now work on WordPress sites through the Abilities API, the MCP adapter and application passwords. You can already limit which abilities an agent may call. What is missing is a person in the loop: a way to stop a risky call before it runs, see exactly what it would change, and undo what an agent did in a session.
 
 Agent Governance adds that. It governs agents: it only holds, refuses and records what they do. It adds no abilities, no REST routes and no other way into your site. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the right capability, or with WP-CLI on the server.
+
+**Set it up from scratch:**
+
+1. Install and activate the plugin. Administrators get the approver capability (`agent_governance_approve`), and the plugin adds Tools > AI Agents.
+2. Give each AI agent its own application password under Users > Profile > Application Passwords, or connect it through the MCP adapter plugin. Each application password counts as its own agent.
+3. Open Tools > AI Agents > Policies. By default, read-only calls run, writes run and are logged, and destructive calls wait for approval. Add rules for an agent, a user, a role or every agent, and use **Try this policy** to see what they would have done to past calls before you save them.
+4. Under **Notifications and webhook** on the same tab, choose whether approvers get an email and a count in the toolbar, and set a webhook address if you want a message in Slack or another tool. Both are optional.
+5. When a call is held, open it from the email, the toolbar or Tools > AI Agents, read the preview of what it would change, and approve or reject it.
+
+**When emails and webhook messages are sent:**
+
+* An email goes to each approver who may decide the request when a call is held. Requests that arrive close together are sent in one email, and a reminder goes out once, 4 hours before a request expires.
+* Emails go only to users of this site, through `wp_mail()`, so they use whatever your site already uses to send email, such as PHP mail or an SMTP plugin. The plugin does not contact any mail service itself. The Policies tab turns emails off for everyone, and each approver can turn them off on their profile.
+* A webhook message is only sent if you entered a webhook address, at the same moments, and when you click "Save and send a test". See External services below.
 
 **Knows which calls are agents:**
 
@@ -29,7 +43,7 @@ Agent Governance adds that. It governs agents: it only holds, refuses and record
 * Approvers get an email and a webhook message if you set one, and see the call under Tools > AI Agents with a **dry-run preview**: each field before and after, for posts, pages, terms, users, settings and plugins. Abilities can add their own preview; the rest show what the ability says it does.
 * Approve runs the call as the user the agent signed in as. Reject sends the agent your reason. Requests nobody decides expire after a day.
 * An agent can never approve or reject a request, its own or another's. Deciding happens only in wp-admin, after a person signs in, or with WP-CLI.
-* An agent cannot switch the plugin off either: a REST call that would deactivate, delete or update Agent Governance always waits for a person.
+* An agent cannot switch the plugin off either: an agent's REST call that would deactivate, delete or update Agent Governance waits for a person. People signed in to wp-admin activate and deactivate plugins as usual; the plugin never holds them and never activates or deactivates any plugin by itself.
 * An approved call runs as the user the agent signed in as, so a request made with an application password that was revoked since is refused and ends. If Axle Sessions reports a sign-in that was not the person's, or a sign-out everywhere, the requests their application passwords still hold expire.
 
 **Policies:**
@@ -55,9 +69,11 @@ Agent Governance adds that. It governs agents: it only holds, refuses and record
 * The replay uses the same decision code as live calls, so it cannot drift from what really happens.
 * When you approve the same kind of call from an agent five times and never reject it, the queue suggests an allow rule and shows what it would have done. You accept it, and can undo it.
 
-**Only what an approver could open:**
+**Approvers need the rights for what the call would do:**
 
-* A preview, input or result is hidden, and deciding is refused, when the approver could not edit the post, term or user the call touches. Rolling back a session leaves posts the person may not edit alone.
+* An approved call runs as the agent's user, so the approver must have the capability for that action themselves: `install_plugins` to approve installing a plugin, `activate_plugins` to switch one on or off, `delete_plugins`, `manage_options` for settings, `create_users` and `promote_users` for users, `edit_post` or `delete_post` for that post, and so on.
+* A call the plugin does not know, such as another plugin's ability, needs `manage_options`, and its own permission check has to pass for the approver too. The `agent_governance_approval_caps` filter changes the list.
+* A preview, input or result is hidden, and deciding is refused, when the approver lacks those rights. Rolling back a session leaves posts the person may not edit alone.
 
 **Evidence:**
 
@@ -80,7 +96,9 @@ Agents act through the Abilities API, which arrived in WordPress 6.9. On 7.1 and
 
 = External services =
 
-This plugin connects to one external service, and only if you set it up: the webhook on the Policies tab. It is off until you enter an address, and nothing leaves your site without one.
+The plugin itself calls one external service, and only if you set it up: the webhook on the Policies tab. It is off until you enter an address.
+
+Approval emails are not sent to an external service by this plugin. They go to your own site's users through `wp_mail()`, using whatever your site already uses to send email. If that is an SMTP or email delivery plugin, its own terms apply.
 
 * What it is: a web address you choose, such as a Slack incoming webhook or your own endpoint. It is used to tell approvers that agent calls are waiting.
 * When data is sent: when a call is held for approval (requests that arrive close together are sent in one message), once before a waiting request expires, and when you click "Save and send a test".
@@ -90,7 +108,7 @@ This plugin connects to one external service, and only if you set it up: the web
 
 = Privacy =
 
-The log and the queue hold user IDs, IP addresses and what agents sent. Inputs are stored with secret-looking keys removed, except for a held call, which keeps its full input until it is decided so it can run as sent. When someone undoes an agent change, their user ID is kept with that change. The plugin takes part in Tools > Export Personal Data and Tools > Erase Personal Data (which keeps a record that calls happened, without the user, IP address or input, and removes a person from the changes they undid), adds suggested text to Settings > Privacy, and deletes log entries after 30 days.
+The log and the queue hold user IDs, IP addresses and what agents sent. Inputs are stored with secret-looking keys and credential-looking values (tokens, API keys, passwords, also inside JSON text) removed, except for a held call, which keeps its full input until it is decided so it can run as sent. That full input is never shown, emailed or sent to the webhook. Previews of settings changes show values only for the core settings of Settings > General, Writing and Reading; other settings, such as a plugin's API key, are only said to change. When someone undoes an agent change, their user ID is kept with that change. The plugin takes part in Tools > Export Personal Data and Tools > Erase Personal Data (which keeps a record that calls happened, without the user, IP address or input, and removes a person from the changes they undid), adds suggested text to Settings > Privacy, and deletes log entries after 30 days.
 
 = WP-CLI =
 
@@ -99,7 +117,7 @@ The log and the queue hold user IDs, IP addresses and what agents sent. Inputs a
 * `wp agent-governance pause` and `resume` stop and restart agent writes.
 * `wp agent-governance rollback <agent> [--since=<when>] [--dry-run]` rolls back what an agent changed.
 * `wp agent-governance post-changes <post_id>` shows the latest agent change to a post, and `undo-change <post_id> [--force]` undoes it for that post only.
-* `wp agent-governance simulate --policy=<file> --days=<n>` tries a draft policy on past calls. `evidence <session>` and `verify-evidence <file>` write and check signed session evidence.
+* `wp agent-governance simulate --policy=<file> --days=<n>` tries a draft policy on past calls. `evidence <session>` prints signed session evidence to standard output (redirect it to save it), and `verify-evidence <file>` checks it.
 * `wp agent-governance rules`, `add-rule`, `delete-rule`, `settings`, `sessions` and `cleanup` cover the rest.
 
 = For developers =

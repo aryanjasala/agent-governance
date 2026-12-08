@@ -85,8 +85,7 @@ final class Webhook {
 
 			// Details only when the person who set the webhook up could open the object.
 			if ( $viewer > 0 && user_can( $viewer, Capability::effective() ) && Review::can( $request, $viewer ) ) {
-				$preview         = json_decode( (string) ( $request['dry_run'] ?? '' ), true );
-				$preview         = is_array( $preview ) ? $preview : array();
+				$preview         = Requests::preview( $request );
 				$item['method']  = (string) $request['method'];
 				$item['target']  = (string) $request['target'];
 				$item['summary'] = (string) ( $preview['summary'] ?? '' );
@@ -106,29 +105,18 @@ final class Webhook {
 	 * @return array[] field, before and after.
 	 */
 	private static function changes( array $preview ): array {
-		$keys    = Redactor::keys();
 		$changes = array();
+		$preview = Redactor::preview( array( 'changes' => array_slice( (array) ( $preview['changes'] ?? array() ), 0, 5 ) ) );
 
-		foreach ( array_slice( (array) ( $preview['changes'] ?? array() ), 0, 5 ) as $change ) {
-			if ( ! is_array( $change ) ) {
-				continue;
-			}
-
-			$field  = (string) ( $change['field'] ?? '' );
-			$secret = Redactor::matches( $field, $keys );
-			$cut    = static function ( $value ) use ( $secret ): string {
-				$value = is_scalar( $value ) || null === $value ? (string) $value : (string) wp_json_encode( Redactor::redact( $value ) );
-				if ( $secret && '' !== $value ) {
-					return Redactor::MASK;
-				}
-
+		foreach ( $preview['changes'] as $change ) {
+			$cut = static function ( string $value ): string {
 				return function_exists( 'mb_strimwidth' ) ? mb_strimwidth( $value, 0, 120, '...' ) : substr( $value, 0, 120 );
 			};
 
 			$changes[] = array(
-				'field'  => $field,
-				'before' => $cut( $change['before'] ?? '' ),
-				'after'  => $cut( $change['after'] ?? '' ),
+				'field'  => (string) ( $change['field'] ?? '' ),
+				'before' => $cut( (string) ( $change['before'] ?? '' ) ),
+				'after'  => $cut( (string) ( $change['after'] ?? '' ) ),
 			);
 		}
 

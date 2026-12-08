@@ -72,18 +72,18 @@ final class DryRun {
 		 */
 		$custom = apply_filters( 'agent_governance_dry_run', null, $call );
 		if ( is_array( $custom ) ) {
-			return self::normalize( $custom + array( 'supported' => true ) );
+			return Redactor::preview( self::normalize( $custom + array( 'supported' => true ) ) );
 		}
 
 		if ( 'rest' === $call['source'] ) {
 			$preview = $this->rest( (string) $call['method'], (string) $call['target'], (array) ( $call['input'] ?? array() ) );
 			if ( $preview ) {
-				return self::normalize( $preview );
+				return Redactor::preview( self::normalize( $preview ) );
 			}
 		}
 
 		if ( 'ability' === ( $call['source'] ?? '' ) ) {
-			return self::normalize( self::ability( (string) $call['target'], $call['input'] ?? null ) );
+			return Redactor::preview( self::normalize( self::ability( (string) $call['target'], $call['input'] ?? null ) ) );
 		}
 
 		return self::normalize(
@@ -163,6 +163,19 @@ final class DryRun {
 
 		if ( preg_match( '#^/wp/v2/users/(\d+|me)$#', $route, $m ) ) {
 			return $this->user( $method, 'me' === $m[1] ? get_current_user_id() : (int) $m[1], $params );
+		}
+
+		if ( '/wp/v2/plugins' === $route && 'POST' === $method ) {
+			$slug = sanitize_key( (string) ( $params['slug'] ?? '' ) );
+
+			return array(
+				'supported' => true,
+				'summary'   => in_array( (string) ( $params['status'] ?? '' ), array( 'active', 'network-active' ), true )
+					/* translators: %s: plugin slug. */
+					? sprintf( __( 'Installs the plugin "%s" from WordPress.org and activates it.', 'agent-governance' ), $slug )
+					/* translators: %s: plugin slug. */
+					: sprintf( __( 'Installs the plugin "%s" from WordPress.org.', 'agent-governance' ), $slug ),
+			);
 		}
 
 		if ( preg_match( '#^/wp/v2/plugins/(.+)$#', $route, $m ) ) {
@@ -457,11 +470,17 @@ final class DryRun {
 	/**
 	 * Preview of a settings write.
 	 *
+	 * Values are shown only for the core settings on Settings > General, Writing
+	 * and Reading, and for true or false switches. Any other setting, such as a
+	 * plugin's API key registered for the REST API, is only said to change, with
+	 * its length: its value is never read into the preview, stored or sent.
+	 *
 	 * @param array $params Request parameters.
 	 * @return array
 	 */
 	private function settings( array $params ): array {
 		$changes = array();
+		$keys    = Redactor::keys();
 
 		foreach ( get_registered_settings() as $option => $args ) {
 			if ( empty( $args['show_in_rest'] ) ) {
@@ -472,10 +491,23 @@ final class DryRun {
 				continue;
 			}
 
+			$after = self::scalar( $params[ $name ] );
+
+			// A secret setting is not even read: the preview only says it is set.
+			if ( Redactor::matches( (string) $option, $keys ) || Redactor::matches( $name, $keys ) || self::sensitive_schema( $args ) ) {
+				$changes[] = self::change( $name, Redactor::MASK, '' === $after ? '' : Redactor::MASK );
+				continue;
+			}
+
 			$before = self::scalar( get_option( $option ) );
-			$after  = self::scalar( $params[ $name ] );
-			if ( $before !== $after ) {
+			if ( $before === $after ) {
+				continue;
+			}
+
+			if ( self::safe_setting( (string) $option, $args ) ) {
 				$changes[] = self::change( $name, $before, $after );
+			} else {
+				$changes[] = self::change( $name, self::hidden( $before ), self::hidden( $after ) );
 			}
 		}
 
@@ -487,6 +519,56 @@ final class DryRun {
 				: __( 'Saves the site settings without changing any of them.', 'agent-governance' ),
 			'changes'   => $changes,
 		);
+	}
+
+	/**
+	 * Whether a setting's value may be shown in a preview: the core settings
+	 * of Settings > General, Writing and Reading, and true or false switches.
+	 *
+	 * @param string $option Option name.
+	 * @param array  $args   Registered setting.
+	 * @return bool
+	 */
+	private static function safe_setting( string $option, array $args ): bool {
+		$core = array( 'blogname', 'blogdescription', 'siteurl', 'admin_email', 'timezone_string', 'date_format', 'time_format', 'start_of_week', 'WPLANG', 'use_smilies', 'default_category', 'default_post_format', 'posts_per_page', 'show_on_front', 'page_on_front', 'page_for_posts', 'default_ping_status', 'default_comment_status', 'site_logo', 'site_icon' );
+
+		/**
+		 * Filters the settings whose values a preview shows. Any other setting
+		 * changed through the REST API is only said to change, with its length.
+		 *
+		 * @param string[] $options Option names. Default the core settings of
+		 *                          Settings > General, Writing and Reading.
+		 */
+		$safe = (array) apply_filters( 'agent_governance_preview_settings', $core );
+
+		return in_array( $option, $safe, true ) || 'boolean' === ( $args['type'] ?? '' );
+	}
+
+	/**
+	 * Whether a setting's REST schema marks it as secret.
+	 *
+	 * @param array $args Registered setting.
+	 * @return bool
+	 */
+	private static function sensitive_schema( array $args ): bool {
+		$schema = is_array( $args['show_in_rest'] ?? null ) && is_array( $args['show_in_rest']['schema'] ?? null ) ? $args['show_in_rest']['schema'] : array();
+
+		return 'password' === ( $schema['format'] ?? '' ) || ! empty( $schema['writeOnly'] ) || ! empty( $schema['sensitive'] );
+	}
+
+	/**
+	 * A value that is not shown: only how long it is.
+	 *
+	 * @param string $value Value.
+	 * @return string
+	 */
+	private static function hidden( string $value ): string {
+		if ( '' === $value ) {
+			return '';
+		}
+
+		/* translators: %d: number of characters. */
+		return sprintf( _n( '(not shown, %d character)', '(not shown, %d characters)', strlen( $value ), 'agent-governance' ), strlen( $value ) );
 	}
 
 	/**

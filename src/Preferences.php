@@ -150,12 +150,14 @@ final class Preferences implements Service {
 	 */
 	public function save_profile( $user_id ): void {
 		$user_id = (int) $user_id;
-		if ( get_current_user_id() !== $user_id || ! user_can( $user_id, Capability::effective() ) ) {
+
+		// The section only shows on a person's own profile, so its nonce is only there.
+		$nonce = isset( $_POST['_agent_governance_prefs'] ) ? sanitize_text_field( wp_unslash( $_POST['_agent_governance_prefs'] ) ) : '';
+		if ( '' === $nonce || ! wp_verify_nonce( $nonce, self::ACTION ) ) {
 			return;
 		}
 
-		$nonce = isset( $_POST['_agent_governance_prefs'] ) ? sanitize_text_field( wp_unslash( $_POST['_agent_governance_prefs'] ) ) : '';
-		if ( '' === $nonce || ! wp_verify_nonce( $nonce, self::ACTION ) ) {
+		if ( get_current_user_id() !== $user_id || ! current_user_can( 'edit_user', $user_id ) || ! user_can( $user_id, Capability::effective() ) ) {
 			return;
 		}
 

@@ -661,6 +661,9 @@ final class Page implements Service {
 		}
 
 		check_admin_referer( 'agent_governance_policies' );
+		if ( ! current_user_can( self::settings_capability() ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to change agent policies.', 'agent-governance' ), 403 );
+		}
 
 		$posted = $this->posted_policy();
 		$days   = Simulator::days( isset( $_POST['agent_governance_try_days'] ) ? absint( $_POST['agent_governance_try_days'] ) : 0 );

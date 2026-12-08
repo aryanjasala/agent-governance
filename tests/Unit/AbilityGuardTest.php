@@ -245,7 +245,12 @@ final class AbilityGuardTest extends AgentTestCase {
 
 	public function test_on_71_the_ability_is_looked_up_when_core_does_not_pass_it(): void {
 		$this->as_app_password();
-		Functions\expect( 'wp_get_ability' )->atLeast()->once()->with( 'my/delete' )->andReturn( $this->ability( array( 'destructive' => true ) ) );
+		$ability = $this->ability( array( 'destructive' => true ) );
+		Functions\when( 'wp_get_ability' )->alias(
+			static function ( $name ) use ( $ability ) {
+				return 'my/delete' === $name ? $ability : null;
+			}
+		);
 		$guard = new AbilityGuard( $this->gate, $this->context, true );
 
 		$result = $guard->pre_execute( new \WP_Filter_Sentinel(), 'my/delete', array( 'id' => 1 ) );

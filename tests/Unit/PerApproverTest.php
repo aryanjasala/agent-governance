@@ -47,7 +47,8 @@ final class PerApproverTest extends AgentTestCase {
 		);
 		Functions\when( 'user_can' )->alias(
 			function ( $user, $cap, $id = 0 ) {
-				return 'edit_post' === $cap && ! empty( $this->user_caps[ (int) $user ][ (int) $id ] );
+				// Both are administrators, but only one may edit the secret draft.
+				return 'manage_options' === $cap || ( 'edit_post' === $cap && ! empty( $this->user_caps[ (int) $user ][ (int) $id ] ) );
 			}
 		);
 		Functions\when( 'post_type_exists' )->alias(

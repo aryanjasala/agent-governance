@@ -380,6 +380,7 @@ final class NotificationsTest extends AgentTestCase {
 			}
 		);
 		$preferences = new Preferences();
+		$this->caps['edit_user'] = true;
 
 		$_POST = array( '_agent_governance_prefs' => 'bad', 'agent_governance_notify' => array( 'email' => '1' ) );
 		$preferences->save_profile( 1 );

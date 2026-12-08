@@ -88,7 +88,7 @@ final class Evidence {
 					'decided'           => $decided ? gmdate( 'c', $decided ) : null,
 					'seconds_to_decide' => $decided ? max( 0, $decided - $asked ) : null,
 					'approver'          => $user ? (string) $user->user_login : null,
-					'reason'            => (string) $request['reason'],
+					'reason'            => Redactor::text( (string) $request['reason'] ),
 				);
 			}
 

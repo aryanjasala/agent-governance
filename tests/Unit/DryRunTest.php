@@ -221,6 +221,53 @@ final class DryRunTest extends AgentTestCase {
 		$this->assertSame( 'title', $preview['changes'][0]['field'] );
 	}
 
+	public function test_settings_of_plugins_are_never_shown_and_secret_ones_never_read(): void {
+		Functions\when( 'get_registered_settings' )->justReturn(
+			array(
+				'blogname'              => array( 'show_in_rest' => array( 'name' => 'title' ) ),
+				'ai_connector_api_key'  => array( 'show_in_rest' => true ),
+				'ai_connector_endpoint' => array(
+					'show_in_rest' => array( 'schema' => array( 'format' => 'password' ) ),
+				),
+				'shop_banner_text'      => array( 'show_in_rest' => true ),
+				'shop_enabled'          => array(
+					'show_in_rest' => true,
+					'type'         => 'boolean',
+				),
+			)
+		);
+		$this->options['blogname']              = 'Old name';
+		$this->options['ai_connector_api_key']  = 'sk-live-old-key-1234567890abcdef';
+		$this->options['ai_connector_endpoint'] = 'https://secret.example.com/hook';
+		$this->options['shop_banner_text']      = 'Old banner';
+		$this->options['shop_enabled']          = false;
+
+		$preview = $this->dry->preview(
+			$this->rest(
+				'POST',
+				'/wp/v2/settings',
+				array(
+					'title'                 => 'New name',
+					'ai_connector_api_key'  => 'sk-live-new-key-abcdef1234567890',
+					'ai_connector_endpoint' => 'https://other.example.com/hook',
+					'shop_banner_text'      => 'New banner',
+					'shop_enabled'          => true,
+				)
+			)
+		);
+		$json    = (string) wp_json_encode( $preview );
+		$changes = array_column( $preview['changes'], null, 'field' );
+
+		$this->assertSame( array( 'Old name', 'New name' ), array( $changes['title']['before'], $changes['title']['after'] ), 'Core settings show their values.' );
+		$this->assertSame( array( Redactor::MASK, Redactor::MASK ), array( $changes['ai_connector_api_key']['before'], $changes['ai_connector_api_key']['after'] ) );
+		$this->assertSame( Redactor::MASK, $changes['ai_connector_endpoint']['after'], 'A password schema marks it secret.' );
+		$this->assertSame( '(not shown, 10 characters)', $changes['shop_banner_text']['before'], 'Another plugin\'s setting is only said to change.' );
+		$this->assertSame( array( 'false', 'true' ), array( $changes['shop_enabled']['before'], $changes['shop_enabled']['after'] ), 'A switch is safe to show.' );
+		foreach ( array( 'old-key', 'new-key', 'secret.example.com', 'other.example.com', 'Old banner', 'New banner' ) as $leak ) {
+			$this->assertStringNotContainsString( $leak, $json );
+		}
+	}
+
 	public function test_users(): void {
 		Functions\when( 'get_edit_user_link' )->justReturn( 'https://example.com/user' );
 
@@ -266,7 +313,7 @@ final class DryRunTest extends AgentTestCase {
 				return 'Removes Site Editor changes to a template part. A backup is kept.';
 			}
 		};
-		Functions\expect( 'wp_get_ability' )->once()->with( 'block-theme-ops/reset-to-theme' )->andReturn( $ability );
+		Functions\when( 'wp_get_ability' )->justReturn( $ability );
 
 		$preview = $this->dry->preview(
 			array(

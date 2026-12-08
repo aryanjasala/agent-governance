@@ -127,9 +127,9 @@ final class RequestsView {
 		echo '</tr></thead><tbody>';
 
 		foreach ( $found['rows'] as $row ) {
-			$preview = json_decode( (string) $row['dry_run'], true );
+			$preview = Requests::preview( $row );
 			$status  = Requests::is_overdue( $row ) ? Requests::EXPIRED : (string) $row['status'];
-			$summary = Review::can( $row ) ? self::summary( is_array( $preview ) ? $preview : array() ) : __( 'You are not allowed to open what this call touches.', 'agent-governance' );
+			$summary = Review::can( $row ) ? self::summary( $preview ) : __( 'You are not allowed to open what this call touches.', 'agent-governance' );
 			printf(
 				'<tr data-request="%1$d"><td data-colname="%8$s"><a class="row-title" href="%2$s">#%1$d</a> %3$s</td><td data-colname="%9$s">%4$s</td><td data-colname="%10$s">%5$s</td><td data-colname="%11$s">%6$s</td><td data-colname="%12$s">%7$s</td></tr>',
 				(int) $row['id'],
@@ -164,7 +164,7 @@ final class RequestsView {
 		}
 
 		$status  = Requests::is_overdue( $row ) ? Requests::EXPIRED : (string) $row['status'];
-		$preview = json_decode( (string) $row['dry_run'], true );
+		$preview = Requests::preview( $row );
 		$decider = $row['decided_by'] ? get_userdata( (int) $row['decided_by'] ) : false;
 		$user    = get_userdata( (int) $row['user_id'] );
 
@@ -180,11 +180,11 @@ final class RequestsView {
 		}
 		if ( $may ) {
 			echo '<div class="axle-card agent-governance-card agent-governance-preview"><h3 class="axle-card__title">' . esc_html( $pending ? __( 'What it would change', 'agent-governance' ) : __( 'What it was asked to change', 'agent-governance' ) ) . '</h3>';
-			$this->render_preview( is_array( $preview ) ? $preview : array(), $pending );
+			$this->render_preview( $preview, $pending );
 			echo '</div>';
 
 			// Folded on phones and wherever the preview already says what changes; open when there is no preview to read instead.
-			printf( '<details class="axle-card agent-governance-card agent-governance-input"%s><summary class="axle-card__title agent-governance-input__summary">%s</summary>', is_array( $preview ) && ! empty( $preview['supported'] ) ? '' : ' open', esc_html__( 'Input', 'agent-governance' ) );
+			printf( '<details class="axle-card agent-governance-card agent-governance-input"%s><summary class="axle-card__title agent-governance-input__summary">%s</summary>', ! empty( $preview['supported'] ) ? '' : ' open', esc_html__( 'Input', 'agent-governance' ) );
 			echo '<p class="description">' . esc_html__( 'What the agent sent. Passwords, tokens and keys are hidden here.', 'agent-governance' ) . '</p>';
 			echo wp_kses( Display::json( \AryanX\Axle\AgentGovernance\Redactor::encode( json_decode( (string) $row['input'], true ), 'input' ) ), Display::allowed_html() );
 			echo '</details>';

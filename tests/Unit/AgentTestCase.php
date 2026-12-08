@@ -125,6 +125,26 @@ abstract class AgentTestCase extends TestCase {
 				return ! empty( $this->caps[ $cap ] );
 			}
 		);
+		// Approvers hold what the call needs unless a test says otherwise.
+		Functions\when( 'user_can' )->justReturn( true );
+		Functions\when( 'is_serialized' )->alias(
+			static function ( $data ) {
+				return is_string( $data ) && 1 === preg_match( '/^(?:a:\d+:\{|s:\d+:"|i:-?\d+;|b:[01];|d:[^;]+;|N;|O:\d+:")/', trim( $data ) );
+			}
+		);
+		Functions\when( 'wp_get_ability' )->justReturn( null );
+		Functions\when( 'rest_get_server' )->justReturn(
+			new class() {
+				/**
+				 * No routes.
+				 *
+				 * @return array
+				 */
+				public function get_routes(): array {
+					return array();
+				}
+			}
+		);
 		Functions\when( 'wp_cache_get' )->alias(
 			function ( $key, $group = '' ) {
 				return $this->cache[ $group . ':' . $key ] ?? false;

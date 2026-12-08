@@ -103,12 +103,27 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 		/** @var array */
 		private $params;
 
-		public function __construct( array $params = array() ) {
-			$this->params = $params;
+		public function __construct( $params = array(), $route = '' ) {
+			$this->params = is_array( $params ) ? $params : array();
 		}
 
 		public function get_param( $key ) {
 			return $this->params[ $key ] ?? null;
+		}
+
+		public function set_url_params( $params ) {
+			$this->params = array_merge( $this->params, (array) $params );
+		}
+
+		public function set_query_params( $params ) {
+			$this->params = array_merge( (array) $params, $this->params );
+		}
+
+		public function set_body_params( $params ) {
+			$this->params = array_merge( (array) $params, $this->params );
+		}
+
+		public function set_attributes( $attributes ) {
 		}
 	}
 }

@@ -470,8 +470,7 @@ final class Editor implements Service {
 				continue;
 			}
 
-			$preview = json_decode( (string) $row['dry_run'], true );
-			$preview = is_array( $preview ) ? $preview : array();
+			$preview = Requests::preview( $row );
 			$fields  = array();
 			foreach ( isset( $preview['changes'] ) && is_array( $preview['changes'] ) ? $preview['changes'] : array() as $change ) {
 				$fields[] = array(

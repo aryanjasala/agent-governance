@@ -93,7 +93,7 @@ final class RestGuardTest extends AgentTestCase {
 		$this->as_app_password();
 		$request = $this->request( 'DELETE', '/wp-abilities/v1/abilities/user-session-manager/sign-out-user/run' );
 		$request->shouldReceive( 'get_param' )->with( 'input' )->andReturn( array( 'user' => 952 ) );
-		\Brain\Monkey\Functions\expect( 'wp_get_ability' )->once()->with( 'user-session-manager/sign-out-user' )->andReturn( new \Agg_Ability_Double( array( 'annotations' => array( 'destructive' => true ) ) ) );
+		\Brain\Monkey\Functions\when( 'wp_get_ability' )->justReturn( new \Agg_Ability_Double( array( 'annotations' => array( 'destructive' => true ) ) ) );
 
 		$this->guard->guard( new \WP_Error( 'axle_read_only_mode', 'Frozen.' ), null, $request );
 

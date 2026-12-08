@@ -276,7 +276,7 @@ final class Command {
 
 		$data            = self::request_row( $row );
 		$data['input']   = json_decode( \AryanX\Axle\AgentGovernance\Redactor::encode( json_decode( (string) $row['input'], true ), 'input' ), true );
-		$data['dry_run'] = json_decode( (string) $row['dry_run'], true );
+		$data['dry_run'] = Requests::preview( $row );
 		$data['result']  = json_decode( (string) $row['result'], true );
 		$data['reason']  = (string) $row['reason'];
 
@@ -721,44 +721,31 @@ final class Command {
 	}
 
 	/**
-	 * Writes a signed JSON evidence file for a session.
+	 * Prints a signed JSON evidence file for a session.
 	 *
 	 * The file lists the session's calls, what was decided for each, who approved
 	 * and how long it took, and carries a signature only this site can make.
-	 * Inputs and results are not in it.
+	 * Inputs and results are not in it. It goes to standard output: redirect it
+	 * to save it.
 	 *
 	 * ## OPTIONS
 	 *
 	 * <session>
 	 * : Session ID, from `wp agent-governance sessions`.
 	 *
-	 * [--file=<file>]
-	 * : Write the file here instead of printing it.
-	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp agent-governance evidence app:6f0c2f8e@20261112T091500 --file=evidence.json
+	 *     wp agent-governance evidence app:6f0c2f8e@20261112T091500 > evidence.json
 	 *
-	 * @param array $args       Positional arguments.
-	 * @param array $assoc_args Options.
+	 * @param array $args Positional arguments.
 	 */
-	public function evidence( $args, $assoc_args ): void {
+	public function evidence( $args ): void {
 		$file = $this->evidence->export( (string) $args[0] );
 		if ( ! $file ) {
 			\WP_CLI::error( 'No calls in that session.' );
 		}
 
-		$text = Evidence::encode( $file );
-		if ( isset( $assoc_args['file'] ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents -- A local file named on the command line.
-			if ( false === file_put_contents( (string) $assoc_args['file'], $text . "\n" ) ) {
-				\WP_CLI::error( 'The file could not be written.' );
-			}
-			\WP_CLI::success( sprintf( 'Wrote %d calls to %s.', count( $file['payload']['calls'] ), $assoc_args['file'] ) );
-			return;
-		}
-
-		\WP_CLI::line( $text );
+		\WP_CLI::line( Evidence::encode( $file ) );
 	}
 
 	/**
@@ -1150,7 +1137,7 @@ final class Command {
 	 * @return array
 	 */
 	private static function request_row( array $row ): array {
-		$preview = json_decode( (string) $row['dry_run'], true );
+		$preview = Requests::preview( $row );
 
 		return array(
 			'id'       => (int) $row['id'],
@@ -1159,7 +1146,7 @@ final class Command {
 			'identity' => $row['identity'],
 			'call'     => trim( $row['method'] . ' ' . $row['target'] ),
 			'status'   => Requests::is_overdue( $row ) ? Requests::EXPIRED : $row['status'],
-			'preview'  => is_array( $preview ) ? (string) ( $preview['summary'] ?? '' ) : '',
+			'preview'  => (string) ( $preview['summary'] ?? '' ),
 			'expires'  => gmdate( 'Y-m-d H:i:s', Requests::expires_at( $row ) ),
 			'session'  => $row['session'],
 		);

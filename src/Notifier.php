@@ -385,14 +385,14 @@ final class Notifier implements Service {
 		}
 
 		foreach ( $requests as $row ) {
-			$preview = json_decode( (string) $row['dry_run'], true );
+			$preview = Requests::preview( $row );
 			if ( $count > 1 || 'held' !== $kind ) {
 				/* translators: 1: request ID, 2: agent name. */
 				$lines[] = sprintf( __( 'Request #%1$d from %2$s', 'agent-governance' ), (int) $row['id'], Log::identity_label( $row ) );
 			}
 			/* translators: 1: method, 2: ability name or REST route. */
 			$lines[] = sprintf( __( 'Call: %1$s %2$s', 'agent-governance' ), (string) $row['method'], (string) $row['target'] );
-			if ( is_array( $preview ) && ! empty( $preview['summary'] ) ) {
+			if ( ! empty( $preview['summary'] ) ) {
 				/* translators: %s: dry-run summary. */
 				$lines[] = sprintf( __( 'What it would do: %s', 'agent-governance' ), (string) $preview['summary'] );
 			}

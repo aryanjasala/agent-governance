@@ -66,6 +66,10 @@ final class PostChangesTest extends AgentTestCase {
 				if ( 'agent_governance_approve' === $cap ) {
 					return in_array( (int) $user, array( 1, 3 ), true );
 				}
+				// Held ability calls also need manage_options: user 1 is the administrator.
+				if ( 'manage_options' === $cap ) {
+					return 1 === (int) $user;
+				}
 				return ! empty( $this->user_caps[ (int) $user ][ $cap ][ (int) $id ] );
 			}
 		);

@@ -144,6 +144,7 @@ final class Policy {
 		}
 
 		// An agent may not switch off what governs it without a person saying yes.
+		// Only agent calls reach the policy: a person in wp-admin is never held.
 		if ( 'readonly' !== $call['kind'] && self::targets_self( $call ) ) {
 			return self::decision( Settings::REQUIRE_APPROVAL, 'self' );
 		}
@@ -260,8 +261,19 @@ final class Policy {
 		}
 
 		$self = basename( dirname( PLUGIN_FILE ) ) . '/' . basename( PLUGIN_FILE, '.php' );
+		if ( 1 !== preg_match( '#^/wp/v2/plugins/' . preg_quote( $self, '#' ) . '/?$#i', rawurldecode( (string) ( $call['target'] ?? '' ) ) ) ) {
+			return false;
+		}
 
-		return 1 === preg_match( '#^/wp/v2/plugins/' . preg_quote( $self, '#' ) . '/?$#i', rawurldecode( (string) ( $call['target'] ?? '' ) ) );
+		/**
+		 * Filters whether an agent's REST call that would deactivate, delete or
+		 * update this plugin waits for a person. It never applies to people
+		 * signed in to wp-admin, whose calls are not agent calls.
+		 *
+		 * @param bool  $hold Default true.
+		 * @param array $call The call.
+		 */
+		return (bool) apply_filters( 'agent_governance_hold_self_changes', true, $call );
 	}
 
 	/**

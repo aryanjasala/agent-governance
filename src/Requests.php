@@ -89,6 +89,19 @@ final class Requests {
 	}
 
 	/**
+	 * The stored preview of a request, with secrets hidden again on the way out,
+	 * for every screen, email, webhook message and command that shows it.
+	 *
+	 * @param array $row The request row.
+	 * @return array supported, summary, object and changes. Empty when there is none.
+	 */
+	public static function preview( array $row ): array {
+		$preview = json_decode( (string) ( $row['dry_run'] ?? '' ), true );
+
+		return is_array( $preview ) ? Redactor::preview( $preview ) : array();
+	}
+
+	/**
 	 * One request.
 	 *
 	 * @param int $id Request ID.

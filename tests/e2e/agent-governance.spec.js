@@ -192,6 +192,60 @@ test.describe( 'Agent Governance', () => {
 		await bot.context.dispose();
 	} );
 
+	test( 'an approver who may not install plugins cannot approve an agent installing one', async ( { browser } ) => {
+		wp( 'agent-governance', 'add-rule', 'POST /wp/v2/plugins*', 'require_approval' );
+		succeeds( 'user', 'delete', 'dana', '--yes', '--reassign=1' );
+		wp( 'user', 'create', 'dana', 'dana@example.com', '--role=editor', '--user_pass=dana-pass-123' );
+		wp( 'user', 'add-cap', 'dana', 'agent_governance_approve' );
+		wp( 'user', 'add-cap', 'dana', 'activate_plugins' );
+		const bot = await agent( 'installer-bot' );
+		try {
+			const held = await bot.call( 'POST', '/wp/v2/plugins', { slug: 'hello-dolly' } );
+			expect( held.status ).toBe( 202 );
+			const requestId = held.body.data.request_id;
+
+			// The approved call would run as the agent's administrator, so the approver needs install_plugins.
+			const { context, page } = await logInAs( browser, 'dana', 'dana-pass-123', { viewport: { width: 1280, height: 800 } } );
+			await page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ requestId }` );
+			await expect( page.locator( '.agent-governance-no-access' ) ).toBeVisible();
+			await expect( page.getByRole( 'button', { name: 'Approve and run' } ) ).toHaveCount( 0 );
+			await context.close();
+			expect( one( `SELECT status FROM wp_agent_governance_requests WHERE id = ${ requestId }` ) ).toBe( 'pending' );
+
+			// With install_plugins too, the same person may decide it.
+			wp( 'user', 'add-cap', 'dana', 'install_plugins' );
+			const second = await logInAs( browser, 'dana', 'dana-pass-123', { viewport: { width: 1280, height: 800 } } );
+			await second.page.goto( `${ SCREEN }&tab=requests&agent_governance_request=${ requestId }` );
+			await expect( second.page.getByRole( 'button', { name: 'Approve and run' } ) ).toBeVisible();
+			await second.context.close();
+			wp( 'agent-governance', 'reject', String( requestId ), '--reason=Test' );
+		} finally {
+			await bot.context.dispose();
+			succeeds( 'user', 'delete', 'dana', '--yes', '--reassign=1' );
+		}
+	} );
+
+	test( 'an agent switching this plugin off waits for a person, and a person in wp-admin is never held', async ( { rest } ) => {
+		const bot = await agent( 'off-switch-bot' );
+		const route = '/wp/v2/plugins/agent-governance/agent-governance';
+
+		const held = await bot.call( 'POST', route, { status: 'inactive' } );
+		expect( held.status ).toBe( 202 );
+		expect( one( `SELECT reason FROM wp_agent_governance_log WHERE request_id = ${ held.body.data.request_id }` ) ).toBe( 'self' );
+		expect( succeeds( 'plugin', 'is-active', 'agent-governance' ) ).toBe( true );
+		wp( 'agent-governance', 'reject', String( held.body.data.request_id ), '--reason=Test' );
+		await bot.context.dispose();
+
+		// The admin's own request, with the login cookie, goes straight through.
+		try {
+			const off = await rest( 'POST', route, { status: 'inactive' } );
+			expect( off.status ).toBe( 200 );
+			expect( succeeds( 'plugin', 'is-active', 'agent-governance' ) ).toBe( false );
+		} finally {
+			wp( 'plugin', 'activate', 'agent-governance' );
+		}
+	} );
+
 	test( 'an agent has no way to approve its own request, and a rejection keeps the reason', async ( { page } ) => {
 		const bot = await agent( 'eager-bot' );
 		const id = newPost( 'Keep me' );
@@ -569,6 +623,8 @@ test.describe( 'Agent Governance', () => {
 		wp( 'agent-governance', 'approve', String( held.body.data.request_id ), '--user=admin' );
 		const session = one( `SELECT session FROM wp_agent_governance_log WHERE identity = '${ bot.identity }' ORDER BY id DESC LIMIT 1` );
 
+		// The command prints to standard output and writes no file itself.
+		expect( succeeds( 'agent-governance', 'evidence', session, '--file=/tmp/agent-governance-evidence.json' ) ).toBe( false );
 		const text = wp( 'agent-governance', 'evidence', session );
 		const file = JSON.parse( text );
 		expect( file.payload.calls.some( ( c ) => c.request && 'admin' === c.request.approver ) ).toBe( true );

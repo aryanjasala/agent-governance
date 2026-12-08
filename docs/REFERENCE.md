@@ -224,7 +224,11 @@ An approved call runs as the user the agent signed in as, so it is refused, and 
 | `agent_governance_settings_capability` | filter | `( string $capability )`. Who may change policies and pause agents. Default `manage_options` |
 | `agent_governance_rate_limit` | filter | `( int $per_minute, string $identity )`. 0 turns it off. Default from the setting, 60 |
 | `agent_governance_request_ttl` | filter | `( int $seconds )`. How long a held call waits. Default one day, 60 seconds to 30 days |
-| `agent_governance_redact_keys` | filter | `( string[] $keys )`. Input keys whose values never reach the log, matched as a word of the key: password, pass, pwd, secret, token, api_key, auth, cookie, nonce and more |
+| `agent_governance_redact_keys` | filter | `( string[] $keys )`. Key names whose values are hidden everywhere, matched as a word of the key: key, secret, token, password, pass, auth, bearer, credential, private, signature, salt, api, cookie, session, nonce and more |
+| `agent_governance_redact_patterns` | filter | `( string[] $patterns )`. Regular expressions of values hidden wherever they appear. Default bearer and basic tokens, prefixed API keys and JWTs; application passwords and long random strings are always hidden |
+| `agent_governance_preview_settings` | filter | `( string[] $options )`. Settings whose values a preview shows. Default the core settings of Settings > General, Writing and Reading |
+| `agent_governance_approval_caps` | filter | `( array[]\|null $caps, array $request )`. The capabilities an approver needs to decide a call, each a capability and its arguments. Null applies the strictest rule |
+| `agent_governance_hold_self_changes` | filter | `( bool $hold, array $call )`. Whether an agent's REST call that would deactivate, delete or update this plugin waits for a person. Default true. Never applies to people in wp-admin |
 | `agent_governance_payload_limit` | filter | `( int $bytes, string $context )`. Most bytes stored per `input`, `result` (16384) or `dry_run` (65536). Bigger values become a marked preview |
 | `agent_governance_retention_days` | filter | `( int $days )`. Days log entries and decided requests are kept. Default 30 |
 | `agent_governance_dry_run` | filter | `( array\|null $preview, array $call )`. Your own preview: `summary`, `changes` (`field`, `before`, `after`), optional `object` (`type`, `id`, `label`, `url`) |
@@ -342,7 +346,7 @@ wp agent-governance rules [--format=<format>]
 wp agent-governance add-rule <pattern> <allow|deny|require_approval> [--scope=default|agent|user|role] [--subject=<subject>]
 wp agent-governance delete-rule <id>
 wp agent-governance simulate [--policy=<file>] [--without-rule=<id>] [--days=<n>] [--format=<format>]   # try a draft on past calls, saves nothing
-wp agent-governance evidence <session> [--file=<file>]   # signed JSON evidence for a session
+wp agent-governance evidence <session> > evidence.json   # signed JSON evidence for a session, on standard output
 wp agent-governance verify-evidence <file>               # check the signature
 wp agent-governance settings [--rate-limit=<n>] [--retention-days=<n>] [--email=on|off] [--notice=on|off] [--webhook-url=<url>] [--webhook-format=json|slack] [--batch-minutes=<n>] [--reminder-hours=<n>] [--readonly=<action>] [--write=<action>] [--destructive=<action>]
 wp agent-governance notify-test                       # send a test message to the webhook
@@ -375,11 +379,27 @@ When the same agent's same kind of call (an ability name, or a REST method and r
 
 ## Who may decide a request
 
-The approver capability opens the queue. Seeing a preview, an input or a result, and approving or rejecting, also needs access to what the call touches: `edit_post` for the post, `edit_term` for the term, `edit_user` for the user, `manage_options` for settings, `activate_plugins` or `delete_plugins` for plugins, `create_users` and the post type's `create_posts` for new items. An approver without it sees a notice instead, is not emailed the summary, and deciding is refused with `agent_governance_forbidden`. Rolling back a session works the same way: posts the person may not edit are left alone and the session stays open. WP-CLI, which has no signed-in person, is trusted. `agent_governance_can_review_request` adds checks for the objects of your own abilities.
+The approver capability opens the queue. Deciding a request, and seeing its preview, input or result, also needs the capabilities for what the call would do, because an approved call runs as the agent's user. `Review::caps()` holds the one list every path uses: the Requests tab, the editor panel, emails, the webhook and WP-CLI.
+
+| The call | The approver needs |
+| --- | --- |
+| A post, page or other post type that exists | `edit_post` on it, `delete_post` to delete it, and `publish_post` to publish it |
+| A new post | the post type's `create_posts`, and `publish_posts` to publish it |
+| A term | `edit_term` or `delete_term` on it; the taxonomy's `edit_terms` for a new one |
+| A user | `edit_user` or `delete_user` on them, `promote_user` to change roles, `create_users` and `promote_users` for a new one |
+| `POST /wp/v2/plugins` (install) | `install_plugins`, and `activate_plugins` to activate at once |
+| `/wp/v2/plugins/<plugin>` | `activate_plugins` and `activate_plugin` or `deactivate_plugin` for that plugin, `delete_plugins` to delete, `manage_network_plugins` for network activation |
+| Themes | `switch_themes` and `edit_theme_options` |
+| Menus, widgets, sidebars, global styles, fonts | `edit_theme_options` |
+| Comments | `moderate_comments`, and `edit_comment` on that comment |
+| `/wp/v2/settings` | `manage_options` |
+| Anything else, every ability included | `manage_options`, and the call's own permission check (the ability's permission callback, or the REST route's) passing for the approver |
+
+`agent_governance_approval_caps` changes the list for a call; return null for the strictest rule. An approver without the rights sees a notice instead, is not emailed the summary, and deciding is refused with `agent_governance_forbidden`. Rolling back a session works the same way: posts the person may not edit are left alone and the session stays open. WP-CLI, which has no signed-in person, is trusted. `agent_governance_can_review_request` has the last word.
 
 ## Evidence
 
-On a session's review screen, **Download signed evidence** gives a JSON file: the calls, what was decided for each, who approved, how long it took and when it was rolled back. Inputs and results are left out. The file carries an HMAC-SHA256 made with a key only this site has (`agent_governance_evidence_key` changes it), so `wp agent-governance verify-evidence <file>` can say whether the file changed. `wp agent-governance evidence <session>` writes the same file.
+On a session's review screen, **Download signed evidence** gives a JSON file: the calls, what was decided for each, who approved, how long it took and when it was rolled back. Inputs and results are left out. The file carries an HMAC-SHA256 made with a key only this site has (`agent_governance_evidence_key` changes it), so `wp agent-governance verify-evidence <file>` can say whether the file changed. `wp agent-governance evidence <session>` prints the same file to standard output.
 
 ## Data
 
@@ -403,7 +423,9 @@ Uninstalling drops all three tables, deletes the options and user meta, removes 
 
 The log and the queue hold user IDs, IP addresses and what agents sent, which can be personal data. So:
 
-- secret-looking input keys are removed before anything reaches the log, and from a held request once it is decided
+- secrets are removed before anything reaches the log, a stored preview, a screen, an email, the webhook, the privacy export or the evidence file: values under secret-looking keys (key, secret, token, password, auth, credential, private, signature, salt, api, cookie, session, nonce and more), JSON inside strings decoded and checked the same way, serialized PHP with a secret-looking key hidden whole without being unserialized, and anything that looks like a credential wherever it appears (bearer and basic tokens, prefixed API keys, JWTs, application passwords, long random hex or base64)
+- a held request keeps its full input until it is decided, so it can run as sent, and that input is only shown with secrets removed
+- a settings preview shows values only for the core settings of Settings > General, Writing and Reading and for true or false switches; any other setting is only said to change, with its length, and a setting whose name or schema looks secret is not even read
 - **Tools > Export Personal Data** lists a user's agent calls and held requests, the agent changes they undid, and their notification settings
 - **Tools > Erase Personal Data** removes the user, IP address and input from their calls and requests, and their name from the changes they undid, keeping a record that the calls happened, and rejects their pending requests
 - the webhook gets no secrets and, for objects its owner could not open, no details

@@ -53,7 +53,12 @@ final class ApprovalsTest extends AgentTestCase {
 			$seen_user = $this->user_id;
 			return array( 'deleted' => $input['id'] );
 		};
-		Functions\expect( 'wp_get_ability' )->once()->with( 'my/ability' )->andReturn( $ability );
+		// Looked up to check the approver may run it too, then to run it.
+		Functions\when( 'wp_get_ability' )->alias(
+			static function ( $name ) use ( $ability ) {
+				return 'my/ability' === $name ? $ability : null;
+			}
+		);
 		$this->rows( $this->request_row(), $this->request_row( array( 'status' => Requests::EXECUTED ) ) );
 		Actions\expectDone( 'agent_governance_request_approved' )->once()->with( Mockery::on( static function ( $r ) { return Requests::APPROVED === $r['status']; } ), 1 ); // phpcs:ignore
 		Actions\expectDone( 'agent_governance_request_executed' )->once()->with( Mockery::type( 'array' ), array( 'deleted' => 5 ) );
@@ -204,7 +209,7 @@ final class ApprovalsTest extends AgentTestCase {
 
 	public function test_a_revoked_application_password_stops_an_approved_call(): void {
 		\WP_Application_Passwords::$items = array();
-		Functions\expect( 'wp_get_ability' )->never();
+		Functions\when( 'wp_get_ability' )->justReturn( null );
 		$this->rows( $this->request_row() );
 		Actions\expectDone( 'agent_governance_request_approved' )->never();
 		Actions\expectDone( 'agent_governance_request_expired' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'string' ) );
@@ -237,7 +242,11 @@ final class ApprovalsTest extends AgentTestCase {
 
 	public function test_the_password_is_checked_again_right_before_the_call_runs(): void {
 		\WP_Application_Passwords::$items = array();
-		Functions\expect( 'wp_get_ability' )->never();
+		Functions\when( 'wp_get_ability' )->alias(
+			function () {
+				$this->fail( 'Nothing runs.' );
+			}
+		);
 
 		$result = $this->approvals->execute( $this->request_row() );
 
@@ -247,7 +256,7 @@ final class ApprovalsTest extends AgentTestCase {
 
 	public function test_a_call_without_an_application_password_needs_only_its_user(): void {
 		$ability = new \Agg_Ability_Double();
-		Functions\expect( 'wp_get_ability' )->once()->andReturn( $ability );
+		Functions\when( 'wp_get_ability' )->justReturn( $ability );
 		\WP_Application_Passwords::$items = array();
 
 		$result = $this->approvals->execute( $this->request_row( array( 'identity' => 'user:2' ) ) );

@@ -350,7 +350,7 @@ final class Gate {
 				'kind'     => $call['kind'],
 				// Unredacted, so it can run as sent. Redacted once the request is decided.
 				'input'    => (string) wp_json_encode( $call['input'] ),
-				'dry_run'  => Redactor::encode( $preview, 'dry_run', false ),
+				'dry_run'  => Redactor::encode( $preview, 'dry_run' ),
 			)
 		);
 
