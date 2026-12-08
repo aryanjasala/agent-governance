@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: Agent Governance e2e fixture
+ * Plugin Name: Axle Agent Approvals e2e fixture
  * Description: Throwaway abilities and an email catcher for the end-to-end tests. Copied into mu-plugins by the tests.
  *
- * @package AgentGovernance
+ * @package AgentApprovals
  */
 
 // phpcs:ignoreFile
@@ -15,13 +15,18 @@ add_filter( 'wp_is_application_passwords_available', '__return_true' );
 add_filter(
 	'pre_wp_mail',
 	static function ( $short, $atts ) {
-		$sent   = get_option( 'agent_governance_fixture_mail', array() );
+		// WordPress 7.2 tells a person when an application password is created. The tests make many.
+		if ( false !== strpos( (string) $atts['subject'], 'Application Password Created' ) ) {
+			return true;
+		}
+
+		$sent   = get_option( 'axle_agent_approvals_fixture_mail', array() );
 		$sent[] = array(
 			'to'      => (array) $atts['to'],
 			'subject' => (string) $atts['subject'],
 			'message' => (string) $atts['message'],
 		);
-		update_option( 'agent_governance_fixture_mail', $sent, false );
+		update_option( 'axle_agent_approvals_fixture_mail', $sent, false );
 		return true;
 	},
 	10,
@@ -35,12 +40,12 @@ add_filter(
 		if ( 0 !== strpos( $url, 'https://hooks.example.test/' ) ) {
 			return $pre;
 		}
-		$sent   = get_option( 'agent_governance_fixture_hooks', array() );
+		$sent   = get_option( 'axle_agent_approvals_fixture_hooks', array() );
 		$sent[] = array(
 			'url'  => $url,
 			'body' => (string) ( $args['body'] ?? '' ),
 		);
-		update_option( 'agent_governance_fixture_hooks', $sent, false );
+		update_option( 'axle_agent_approvals_fixture_hooks', $sent, false );
 		return array(
 			'headers'  => array(),
 			'body'     => '',
@@ -57,9 +62,9 @@ add_action(
 	'wp_abilities_api_categories_init',
 	static function () {
 		wp_register_ability_category(
-			'agent-governance-fixture',
+			'axle-agent-approvals-fixture',
 			array(
-				'label'       => 'Agent Governance fixture',
+				'label'       => 'Axle Agent Approvals fixture',
 				'description' => 'Abilities for the end-to-end tests.',
 			)
 		);
@@ -91,11 +96,11 @@ add_action(
 		};
 
 		wp_register_ability(
-			'agent-governance-fixture/read-post',
+			'axle-agent-approvals-fixture/read-post',
 			array(
 				'label'               => 'Read a post',
 				'description'         => 'Returns a post title.',
-				'category'            => 'agent-governance-fixture',
+				'category'            => 'axle-agent-approvals-fixture',
 				'input_schema'        => $post_input,
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => static function ( $input ) {
@@ -107,11 +112,11 @@ add_action(
 		);
 
 		wp_register_ability(
-			'agent-governance-fixture/rename-post',
+			'axle-agent-approvals-fixture/rename-post',
 			array(
 				'label'               => 'Rename a post',
 				'description'         => 'Changes a post title.',
-				'category'            => 'agent-governance-fixture',
+				'category'            => 'axle-agent-approvals-fixture',
 				'input_schema'        => $post_input,
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => static function ( $input ) {
@@ -125,15 +130,15 @@ add_action(
 
 		// A destructive ability that gives no preview of its own.
 		wp_register_ability(
-			'agent-governance-fixture/forget-note',
+			'axle-agent-approvals-fixture/forget-note',
 			array(
 				'label'               => 'Forget a note',
 				'description'         => 'Removes the note saved on a post.',
-				'category'            => 'agent-governance-fixture',
+				'category'            => 'axle-agent-approvals-fixture',
 				'input_schema'        => $post_input,
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => static function ( $input ) {
-					return array( 'forgotten' => delete_post_meta( (int) $input['id'], 'agent_governance_note' ) );
+					return array( 'forgotten' => delete_post_meta( (int) $input['id'], 'axle_agent_approvals_note' ) );
 				},
 				'permission_callback' => $can_edit,
 				'meta'                => $meta( array( 'readonly' => false, 'destructive' => true, 'idempotent' => false ) ),
@@ -141,11 +146,11 @@ add_action(
 		);
 
 		wp_register_ability(
-			'agent-governance-fixture/trash-post',
+			'axle-agent-approvals-fixture/trash-post',
 			array(
 				'label'               => 'Trash a post',
 				'description'         => 'Moves a post to the trash.',
-				'category'            => 'agent-governance-fixture',
+				'category'            => 'axle-agent-approvals-fixture',
 				'input_schema'        => $post_input,
 				'output_schema'       => array( 'type' => 'object' ),
 				'execute_callback'    => static function ( $input ) {
@@ -161,9 +166,9 @@ add_action(
 
 // A preview for the fixture's destructive ability.
 add_filter(
-	'agent_governance_dry_run',
+	'axle_agent_approvals_dry_run',
 	static function ( $preview, $call ) {
-		if ( 'agent-governance-fixture/trash-post' !== $call['target'] ) {
+		if ( 'axle-agent-approvals-fixture/trash-post' !== $call['target'] ) {
 			return $preview;
 		}
 		$id   = (int) ( (array) $call['input'] )['id'];

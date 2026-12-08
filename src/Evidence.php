@@ -2,10 +2,10 @@
 /**
  * A signed record of one agent session.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -88,7 +88,7 @@ final class Evidence {
 					'decided'           => $decided ? gmdate( 'c', $decided ) : null,
 					'seconds_to_decide' => $decided ? max( 0, $decided - $asked ) : null,
 					'approver'          => $user ? (string) $user->user_login : null,
-					'reason'            => (string) $request['reason'],
+					'reason'            => Redactor::text( (string) $request['reason'] ),
 				);
 			}
 
@@ -112,9 +112,9 @@ final class Evidence {
 		 * @param array  $payload The file: version, site, generated, session, agent, identity and calls.
 		 * @param string $session Session ID.
 		 */
-		$payload = (array) apply_filters( 'agent_governance_evidence', $payload, $session );
+		$payload = (array) apply_filters( 'axle_agent_approvals_evidence', $payload, $session );
 
-		do_action( 'agent_governance_evidence_exported', $session, count( $calls ) );
+		do_action( 'axle_agent_approvals_evidence_exported', $session, count( $calls ) );
 
 		return array(
 			'payload'   => $payload,
@@ -135,7 +135,8 @@ final class Evidence {
 		 *
 		 * @param string $key Default derived from the site's authentication salt.
 		 */
-		$key = (string) apply_filters( 'agent_governance_evidence_key', wp_salt( 'auth' ) . '|agent-governance-evidence' );
+		// The suffix keeps the name of 1.0.0, so files it signed still verify.
+		$key = (string) apply_filters( 'axle_agent_approvals_evidence_key', wp_salt( 'auth' ) . '|agent-governance-evidence' );
 
 		return hash_hmac( 'sha256', (string) wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), $key );
 	}

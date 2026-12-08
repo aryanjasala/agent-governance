@@ -2,10 +2,10 @@
 /**
  * What this request knows about who is calling and how.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -351,7 +351,7 @@ final class Context implements Service {
 		 *
 		 * @param string $ip The address PHP sees. Empty from WP-CLI.
 		 */
-		$ip = (string) apply_filters( 'agent_governance_client_ip', $ip );
+		$ip = (string) apply_filters( 'axle_agent_approvals_client_ip', $ip );
 
 		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
 	}

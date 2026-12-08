@@ -2,15 +2,15 @@
 /**
  * What the site offers the guards.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Agent Governance guards ability calls through the Abilities API, which
+ * Axle Agent Approvals guards ability calls through the Abilities API, which
  * arrived in WordPress 6.9, and sees MCP calls when the MCP adapter plugin is
  * active. Neither is needed to run: without the Abilities API only REST API
  * writes are guarded, and without the MCP adapter agents can still connect
@@ -38,11 +38,11 @@ final class Requirements {
 		$active = class_exists( 'WP\\MCP\\Core\\McpAdapter' ) || did_action( 'mcp_adapter_init' ) > 0;
 
 		/**
-		 * Filters whether Agent Governance treats the MCP adapter as active.
+		 * Filters whether Axle Agent Approvals treats the MCP adapter as active.
 		 *
 		 * @param bool $active Default true when the adapter's main class is loaded.
 		 */
-		return (bool) apply_filters( 'agent_governance_mcp_adapter_active', $active );
+		return (bool) apply_filters( 'axle_agent_approvals_mcp_adapter_active', $active );
 	}
 
 	/**
@@ -58,7 +58,7 @@ final class Requirements {
 
 		return sprintf(
 			/* translators: 1: WordPress version that has the Abilities API, 2: running WordPress version. */
-			__( 'The Abilities API is not available on this site. It comes with WordPress %1$s, and this site runs %2$s. Agent writes through the REST API are still checked, but ability and MCP calls are not until you update WordPress.', 'agent-governance' ),
+			__( 'The Abilities API is not available on this site. It comes with WordPress %1$s, and this site runs %2$s. Agent writes through the REST API are still checked, but ability and MCP calls are not until you update WordPress.', 'axle-agent-approvals' ),
 			self::MIN_WP,
 			(string) get_bloginfo( 'version' )
 		);

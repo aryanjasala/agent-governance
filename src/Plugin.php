@@ -2,16 +2,16 @@
 /**
  * Plugin bootstrap.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
-use AryanX\Axle\AgentGovernance\Admin\Page;
-use AryanX\Axle\AgentGovernance\Cli\Command;
-use AryanX\Axle\AgentGovernance\Guards\AbilityGuard;
-use AryanX\Axle\AgentGovernance\Guards\RestGuard;
-use AryanX\Axle\AgentGovernance\Health\SiteHealth;
+use AryanX\Axle\AgentApprovals\Admin\Page;
+use AryanX\Axle\AgentApprovals\Cli\Command;
+use AryanX\Axle\AgentApprovals\Guards\AbilityGuard;
+use AryanX\Axle\AgentApprovals\Guards\RestGuard;
+use AryanX\Axle\AgentApprovals\Health\SiteHealth;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -259,7 +259,7 @@ final class Plugin {
 		add_action( 'shutdown', array( $this->gate, 'close_open_frames' ), 0 );
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'agent-governance', new Command( $this->settings, $this->log, $this->requests, $this->approvals, $this->rollback, $this->simulator, $this->evidence, $this->notifier, $this->editor ) );
+			\WP_CLI::add_command( 'axle-agent-approvals', new Command( $this->settings, $this->log, $this->requests, $this->approvals, $this->rollback, $this->simulator, $this->evidence, $this->notifier, $this->editor ) );
 		}
 	}
 }

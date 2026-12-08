@@ -2,10 +2,10 @@
 /**
  * Applies the policy to an agent call and records the outcome.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * The enter() method classifies the call and asks the policy. A denied call gets an error
  * and a log row. A call that needs approval is stored in the queue and the agent
- * gets an `agent_governance_pending` error with HTTP 202. An allowed call opens
+ * gets an `axle_agent_approvals_pending` error with HTTP 202. An allowed call opens
  * a frame, and the leave() method writes its log row with the result, the time it took and
  * the posts it changed.
  */
@@ -231,7 +231,7 @@ final class Gate {
 	}
 
 	/**
-	 * Logs an agent call another plugin refused before Agent Governance could
+	 * Logs an agent call another plugin refused before Axle Agent Approvals could
 	 * decide it, such as a write Axle Read-Only Mode stopped during a freeze.
 	 *
 	 * @param array     $call  source (ability or rest), target, method, kind, input.
@@ -274,7 +274,7 @@ final class Gate {
 		 * @param array     $identity The agent: key, label, user_id, via and session.
 		 * @param \WP_Error $error    What the other plugin returned.
 		 */
-		do_action( 'agent_governance_call_refused', $call, $identity, $error );
+		do_action( 'axle_agent_approvals_call_refused', $call, $identity, $error );
 
 		return $id;
 	}
@@ -289,12 +289,12 @@ final class Gate {
 		 * Filters the error codes that mean another plugin refused an agent call
 		 * from inside it, so the log shows it as refused rather than as allowed.
 		 *
-		 * Calls another plugin stops before they reach Agent Governance are always
+		 * Calls another plugin stops before they reach Axle Agent Approvals are always
 		 * logged as refused, whatever their code.
 		 *
 		 * @param string[] $codes Default axle_read_only_mode and site_read_only_mode (a freeze; the second is what Read-Only Mode sent before 3.0).
 		 */
-		$codes = (array) apply_filters( 'agent_governance_refusal_codes', array( 'axle_read_only_mode', 'site_read_only_mode' ) );
+		$codes = (array) apply_filters( 'axle_agent_approvals_refusal_codes', array( 'axle_read_only_mode', 'site_read_only_mode' ) );
 
 		return array_values( array_filter( array_map( 'strval', $codes ) ) );
 	}
@@ -350,12 +350,12 @@ final class Gate {
 				'kind'     => $call['kind'],
 				// Unredacted, so it can run as sent. Redacted once the request is decided.
 				'input'    => (string) wp_json_encode( $call['input'] ),
-				'dry_run'  => Redactor::encode( $preview, 'dry_run', false ),
+				'dry_run'  => Redactor::encode( $preview, 'dry_run' ),
 			)
 		);
 
 		if ( ! $id ) {
-			return new \WP_Error( 'agent_governance_queue_failed', __( 'This call needs approval, but it could not be saved for review. Nothing was changed.', 'agent-governance' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'axle_agent_approvals_queue_failed', __( 'This call needs approval, but it could not be saved for review. Nothing was changed.', 'axle-agent-approvals' ), array( 'status' => 503 ) );
 		}
 
 		$this->log->add(
@@ -371,7 +371,7 @@ final class Gate {
 				'kind'       => $call['kind'],
 				'decision'   => 'held',
 				'reason'     => self::reason( $decision ),
-				'result'     => 'agent_governance_pending',
+				'result'     => 'axle_agent_approvals_pending',
 				'request_id' => $id,
 				'ip'         => $this->context->ip(),
 				'input'      => Redactor::encode( $call['input'], 'input' ),
@@ -389,13 +389,13 @@ final class Gate {
 		 * @param array $call     The call: source, target, method, kind and input.
 		 * @param array $decision Why it was held: action, reason and rule.
 		 */
-		do_action( 'agent_governance_request_held', $request, $call, $decision );
+		do_action( 'axle_agent_approvals_request_held', $request, $call, $decision );
 
 		$this->notifier->request_held( $request );
 
 		$message = sprintf(
 			/* translators: %d: request ID. */
-			__( 'This call needs approval from a person before it runs. It was saved as request #%d. Nothing has changed yet. Do not send it again: a person reviews it in wp-admin, and if they approve it, it runs then.', 'agent-governance' ),
+			__( 'This call needs approval from a person before it runs. It was saved as request #%d. Nothing has changed yet. Do not send it again: a person reviews it in wp-admin, and if they approve it, it runs then.', 'axle-agent-approvals' ),
 			$id
 		);
 
@@ -408,10 +408,10 @@ final class Gate {
 		 * @param int    $id      Request ID.
 		 * @param array  $call    The call.
 		 */
-		$message = (string) apply_filters( 'agent_governance_pending_message', $message, $id, $call );
+		$message = (string) apply_filters( 'axle_agent_approvals_pending_message', $message, $id, $call );
 
 		return new \WP_Error(
-			'agent_governance_pending',
+			'axle_agent_approvals_pending',
 			$message,
 			array(
 				'status'     => 202,
@@ -434,22 +434,22 @@ final class Gate {
 
 		switch ( $reason ) {
 			case 'paused':
-				$code    = 'agent_governance_paused';
+				$code    = 'axle_agent_approvals_paused';
 				$status  = 423;
-				$message = __( 'Agent writes are paused on this site. Reading still works. Try again after an administrator resumes them.', 'agent-governance' );
+				$message = __( 'Agent writes are paused on this site. Reading still works. Try again after an administrator resumes them.', 'axle-agent-approvals' );
 				break;
 			case 'rate_limit':
-				$code   = 'agent_governance_rate_limited';
+				$code   = 'axle_agent_approvals_rate_limited';
 				$status = 429;
 				$limit  = $this->settings->rate_limit( (string) $identity['key'] );
 				$retry  = $this->log->retry_after( (string) $identity['key'] );
 				/* translators: 1: calls per minute, 2: seconds to wait. */
-				$message = sprintf( _n( 'Too many calls. This agent may make %1$d calls per minute. Try again in %2$d second.', 'Too many calls. This agent may make %1$d calls per minute. Try again in %2$d seconds.', $retry, 'agent-governance' ), $limit, $retry );
+				$message = sprintf( _n( 'Too many calls. This agent may make %1$d calls per minute. Try again in %2$d second.', 'Too many calls. This agent may make %1$d calls per minute. Try again in %2$d seconds.', $retry, 'axle-agent-approvals' ), $limit, $retry );
 				break;
 			default:
-				$code    = 'agent_governance_denied';
+				$code    = 'axle_agent_approvals_denied';
 				$status  = 403;
-				$message = __( 'A site policy does not allow this agent to make this call.', 'agent-governance' );
+				$message = __( 'A site policy does not allow this agent to make this call.', 'axle-agent-approvals' );
 		}
 
 		/**
@@ -459,7 +459,7 @@ final class Gate {
 		 * @param array  $call     The call.
 		 * @param array  $decision Why: action, reason (paused, rate_limit, rule, default or filter) and rule.
 		 */
-		$message = (string) apply_filters( 'agent_governance_denied_message', $message, $call, $decision );
+		$message = (string) apply_filters( 'axle_agent_approvals_denied_message', $message, $call, $decision );
 
 		$this->log->add(
 			array(
@@ -487,7 +487,7 @@ final class Gate {
 		 * @param array $identity The agent: key, label, user_id, via and session.
 		 * @param array $decision Why: action, reason and rule.
 		 */
-		do_action( 'agent_governance_call_denied', $call, $identity, $decision );
+		do_action( 'axle_agent_approvals_call_denied', $call, $identity, $decision );
 
 		$data = array( 'status' => $status );
 		if ( $retry > 0 ) {

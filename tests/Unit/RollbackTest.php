@@ -2,13 +2,13 @@
 /**
  * Tests for recording post changes and rolling back a session.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Changes;
-use AryanX\Axle\AgentGovernance\Rollback;
+use AryanX\Axle\AgentApprovals\Changes;
+use AryanX\Axle\AgentApprovals\Rollback;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
@@ -146,7 +146,7 @@ final class RollbackTest extends AgentTestCase {
 	}
 
 	public function test_the_untracked_post_types_filter(): void {
-		Filters\expectApplied( 'agent_governance_untracked_post_types' )->once()->andReturn( array( 'post' ) );
+		Filters\expectApplied( 'axle_agent_approvals_untracked_post_types' )->once()->andReturn( array( 'post' ) );
 		$changes = new Changes( $this->context );
 		$this->open_frame();
 
@@ -246,7 +246,7 @@ final class RollbackTest extends AgentTestCase {
 			'other' => array( array( 'target' => '/wp/v2/settings' ) ),
 			'rows'  => array( 3, 4 ),
 		);
-		Actions\expectDone( 'agent_governance_session_rolled_back' )->once()->with(
+		Actions\expectDone( 'axle_agent_approvals_session_rolled_back' )->once()->with(
 			's1',
 			array(
 				'restored' => 1,
@@ -318,7 +318,7 @@ final class RollbackTest extends AgentTestCase {
 	public function test_undo_url_filter(): void {
 		$this->assertSame( '', Rollback::undo_url(), 'Activity Log with Undo is not active.' );
 
-		Filters\expectApplied( 'agent_governance_undo_url' )->once()->with( '' )->andReturn( 'https://example.com/undo' );
+		Filters\expectApplied( 'axle_agent_approvals_undo_url' )->once()->with( '' )->andReturn( 'https://example.com/undo' );
 		$this->assertSame( 'https://example.com/undo', Rollback::undo_url() );
 	}
 }

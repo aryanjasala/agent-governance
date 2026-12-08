@@ -2,12 +2,12 @@
 /**
  * Tests for applying decisions: logging, refusing and holding calls.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Gate;
+use AryanX\Axle\AgentApprovals\Gate;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
@@ -20,7 +20,7 @@ final class GateTest extends AgentTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		$this->options['agent_governance_settings'] = array( 'rate_limit' => 0 );
+		$this->options['axle_agent_approvals_settings'] = array( 'rate_limit' => 0 );
 		$this->options['blogname']                  = 'Test site';
 		Functions\when( 'get_users' )->justReturn( array( (object) array( 'ID' => 1, 'user_email' => 'admin@example.com' ) ) );
 		Functions\when( 'wp_get_ability' )->justReturn( null );
@@ -54,7 +54,7 @@ final class GateTest extends AgentTestCase {
 
 	public function test_an_allowed_call_is_logged_once_it_ran(): void {
 		$this->as_app_password();
-		Actions\expectDone( 'agent_governance_call_logged' )->once()->with(
+		Actions\expectDone( 'axle_agent_approvals_call_logged' )->once()->with(
 			Mockery::on(
 				static function ( $row ) {
 					return 'allowed' === $row['decision'] && 'ok' === $row['result'] && $row['id'] > 0;
@@ -97,20 +97,20 @@ final class GateTest extends AgentTestCase {
 
 	public function test_a_denied_call_gets_403_and_is_logged(): void {
 		$this->as_app_password();
-		$this->options['agent_governance_rules'] = array(
+		$this->options['axle_agent_approvals_rules'] = array(
 			array(
 				'scope'   => 'default',
 				'pattern' => 'my/*',
 				'action'  => 'deny',
 			),
 		);
-		Actions\expectDone( 'agent_governance_call_denied' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), Mockery::on( static function ( $d ) { return 'rule' === $d['reason']; } ) ); // phpcs:ignore
-		Filters\expectApplied( 'agent_governance_denied_message' )->once()->andReturn( 'Ask Aryan.' );
+		Actions\expectDone( 'axle_agent_approvals_call_denied' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), Mockery::on( static function ( $d ) { return 'rule' === $d['reason']; } ) ); // phpcs:ignore
+		Filters\expectApplied( 'axle_agent_approvals_denied_message' )->once()->andReturn( 'Ask Aryan.' );
 
 		$error = $this->gate->enter( $this->call() );
 
 		$this->assertInstanceOf( \WP_Error::class, $error );
-		$this->assertSame( 'agent_governance_denied', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_denied', $error->get_error_code() );
 		$this->assertSame( 'Ask Aryan.', $error->get_error_message() );
 		$this->assertSame( array( 'status' => 403 ), $error->get_error_data() );
 		$row = $this->wpdb->rows( 'log' )[0];
@@ -120,25 +120,25 @@ final class GateTest extends AgentTestCase {
 
 	public function test_a_paused_write_gets_423(): void {
 		$this->as_app_password();
-		$this->options['agent_governance_settings']['paused'] = true;
+		$this->options['axle_agent_approvals_settings']['paused'] = true;
 
 		$error = $this->gate->enter( $this->call() );
 
-		$this->assertSame( 'agent_governance_paused', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_paused', $error->get_error_code() );
 		$this->assertSame( array( 'status' => 423 ), $error->get_error_data() );
 		$this->assertSame( 'paused', $this->wpdb->rows( 'log' )[0]['reason'] );
 	}
 
 	public function test_a_call_over_the_rate_limit_gets_429(): void {
 		$this->as_app_password();
-		$this->options['agent_governance_settings']['rate_limit'] = 2;
+		$this->options['axle_agent_approvals_settings']['rate_limit'] = 2;
 		$this->wpdb->returns['get_var'][]                         = 2;
 		// The oldest counted call was 15 seconds ago, so a slot frees in 45.
 		$this->wpdb->returns['get_var'][] = gmdate( 'Y-m-d H:i:s', time() - 15 );
 
 		$error = $this->gate->enter( $this->call( 'readonly' ) );
 
-		$this->assertSame( 'agent_governance_rate_limited', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_rate_limited', $error->get_error_code() );
 		$this->assertSame( 429, $error->get_error_data()['status'] );
 		$this->assertEqualsWithDelta( 45, $error->get_error_data()['retry_after'], 1 );
 		$this->assertStringContainsString( '2 calls per minute', $error->get_error_message() );
@@ -156,7 +156,7 @@ final class GateTest extends AgentTestCase {
 	public function test_a_call_another_plugin_refused_is_logged_as_refused(): void {
 		$this->as_app_password();
 		$error = new \WP_Error( 'axle_read_only_mode', 'This site is frozen.', array( 'status' => 423 ) );
-		Actions\expectDone( 'agent_governance_call_refused' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), $error );
+		Actions\expectDone( 'axle_agent_approvals_call_refused' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), $error );
 
 		$id = $this->gate->refused( $this->call( 'destructive' ), $error );
 
@@ -171,7 +171,7 @@ final class GateTest extends AgentTestCase {
 	}
 
 	public function test_a_refused_call_that_is_not_an_agents_is_not_logged(): void {
-		Actions\expectDone( 'agent_governance_call_refused' )->never();
+		Actions\expectDone( 'axle_agent_approvals_call_refused' )->never();
 
 		$this->assertSame( 0, $this->gate->refused( $this->call(), new \WP_Error( 'axle_read_only_mode', 'Frozen.' ) ) );
 		$this->assertSame( array(), $this->wpdb->inserted );
@@ -191,7 +191,7 @@ final class GateTest extends AgentTestCase {
 	public function test_the_refusal_codes_filter(): void {
 		$this->assertSame( array( 'axle_read_only_mode', 'site_read_only_mode' ), Gate::refusal_codes() );
 
-		Filters\expectApplied( 'agent_governance_refusal_codes' )->once()->andReturn( array( 'my_freeze', '', 3 ) );
+		Filters\expectApplied( 'axle_agent_approvals_refusal_codes' )->once()->andReturn( array( 'my_freeze', '', 3 ) );
 		$this->assertSame( array( 'my_freeze', '3' ), Gate::refusal_codes() );
 	}
 
@@ -209,8 +209,8 @@ final class GateTest extends AgentTestCase {
 		$this->as_app_password();
 		$this->wpdb->returns['get_row'][] = null; // No earlier session.
 		$this->wpdb->returns['get_row'][] = $this->request_row( array( 'id' => 1 ) );
-		Actions\expectDone( 'agent_governance_request_held' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), Mockery::type( 'array' ) );
-		Filters\expectApplied( 'agent_governance_pending_message' )->once()->with( Mockery::type( 'string' ), 1, Mockery::type( 'array' ) )->andReturnUsing(
+		Actions\expectDone( 'axle_agent_approvals_request_held' )->once()->with( Mockery::type( 'array' ), Mockery::type( 'array' ), Mockery::type( 'array' ) );
+		Filters\expectApplied( 'axle_agent_approvals_pending_message' )->once()->with( Mockery::type( 'string' ), 1, Mockery::type( 'array' ) )->andReturnUsing(
 			static function ( $message, $id ) {
 				return 'Held as #' . $id;
 			}
@@ -219,7 +219,7 @@ final class GateTest extends AgentTestCase {
 
 		$error = $this->gate->enter( $this->call( 'destructive' ) );
 
-		$this->assertSame( 'agent_governance_pending', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_pending', $error->get_error_code() );
 		$this->assertSame( 'Held as #1', $error->get_error_message() );
 		$data = $error->get_error_data();
 		$this->assertSame( 202, $data['status'] );
@@ -240,13 +240,13 @@ final class GateTest extends AgentTestCase {
 
 	public function test_the_default_pending_message_names_the_request_and_says_a_person_decides(): void {
 		$this->as_app_password();
-		$this->options['agent_governance_settings']['email'] = false;
+		$this->options['axle_agent_approvals_settings']['email'] = false;
 
 		$error = $this->gate->enter( $this->call( 'destructive' ) );
 
 		$this->assertStringContainsString( 'request #1', $error->get_error_message() );
 		$this->assertStringContainsString( 'a person reviews it in wp-admin', $error->get_error_message() );
-		$this->assertStringNotContainsString( 'agent-governance/', $error->get_error_message(), 'No ability of this plugin to call.' );
+		$this->assertStringNotContainsString( 'axle-agent-approvals/', $error->get_error_message(), 'No ability of this plugin to call.' );
 	}
 
 	public function test_a_call_that_would_fail_its_permission_check_is_not_queued(): void {
@@ -269,7 +269,7 @@ final class GateTest extends AgentTestCase {
 
 		$error = $this->gate->enter( $this->call( 'destructive' ) );
 
-		$this->assertSame( 'agent_governance_queue_failed', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_queue_failed', $error->get_error_code() );
 	}
 
 	public function test_an_approved_request_runs_and_is_logged_as_executed(): void {

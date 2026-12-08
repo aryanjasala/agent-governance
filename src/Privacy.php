@@ -2,10 +2,10 @@
 /**
  * Personal data export, erase and the privacy policy text.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Privacy implements Service {
 
-	public const ID   = 'agent-governance';
+	public const ID   = 'axle-agent-approvals';
 	private const PER = 100;
 
 	/**
@@ -74,7 +74,7 @@ final class Privacy implements Service {
 	public function add_exporter( $exporters ): array {
 		$exporters             = (array) $exporters;
 		$exporters[ self::ID ] = array(
-			'exporter_friendly_name' => __( 'AI agent activity', 'agent-governance' ),
+			'exporter_friendly_name' => __( 'AI agent activity', 'axle-agent-approvals' ),
 			'callback'               => array( $this, 'export' ),
 		);
 
@@ -90,7 +90,7 @@ final class Privacy implements Service {
 	public function add_eraser( $erasers ): array {
 		$erasers             = (array) $erasers;
 		$erasers[ self::ID ] = array(
-			'eraser_friendly_name' => __( 'AI agent activity', 'agent-governance' ),
+			'eraser_friendly_name' => __( 'AI agent activity', 'axle-agent-approvals' ),
 			'callback'             => array( $this, 'erase' ),
 		);
 
@@ -120,21 +120,21 @@ final class Privacy implements Service {
 			if ( 1 === $page ) {
 				$prefs  = Preferences::get( (int) $user->ID );
 				$data[] = array(
-					'group_id'    => 'agent-governance-notifications',
-					'group_label' => __( 'AI agent approval notifications', 'agent-governance' ),
-					'item_id'     => 'agent-governance-notifications-' . $user->ID,
+					'group_id'    => 'axle-agent-approvals-notifications',
+					'group_label' => __( 'AI agent approval notifications', 'axle-agent-approvals' ),
+					'item_id'     => 'axle-agent-approvals-notifications-' . $user->ID,
 					'data'        => array(
 						array(
-							'name'  => __( 'Email when a request is held', 'agent-governance' ),
-							'value' => $prefs['email'] ? __( 'Yes', 'agent-governance' ) : __( 'No', 'agent-governance' ),
+							'name'  => __( 'Email when a request is held', 'axle-agent-approvals' ),
+							'value' => $prefs['email'] ? __( 'Yes', 'axle-agent-approvals' ) : __( 'No', 'axle-agent-approvals' ),
 						),
 						array(
-							'name'  => __( 'Email before a request expires', 'agent-governance' ),
-							'value' => $prefs['reminder'] ? __( 'Yes', 'agent-governance' ) : __( 'No', 'agent-governance' ),
+							'name'  => __( 'Email before a request expires', 'axle-agent-approvals' ),
+							'value' => $prefs['reminder'] ? __( 'Yes', 'axle-agent-approvals' ) : __( 'No', 'axle-agent-approvals' ),
 						),
 						array(
-							'name'  => __( 'Waiting count in the toolbar', 'agent-governance' ),
-							'value' => $prefs['notice'] ? __( 'Yes', 'agent-governance' ) : __( 'No', 'agent-governance' ),
+							'name'  => __( 'Waiting count in the toolbar', 'axle-agent-approvals' ),
+							'value' => $prefs['notice'] ? __( 'Yes', 'axle-agent-approvals' ) : __( 'No', 'axle-agent-approvals' ),
 						),
 					),
 				);
@@ -142,32 +142,32 @@ final class Privacy implements Service {
 
 			foreach ( $calls as $row ) {
 				$data[] = array(
-					'group_id'    => 'agent-governance-calls',
-					'group_label' => __( 'AI agent calls', 'agent-governance' ),
-					'item_id'     => 'agent-governance-call-' . $row['id'],
+					'group_id'    => 'axle-agent-approvals-calls',
+					'group_label' => __( 'AI agent calls', 'axle-agent-approvals' ),
+					'item_id'     => 'axle-agent-approvals-call-' . $row['id'],
 					'data'        => array(
 						array(
-							'name'  => __( 'Time (UTC)', 'agent-governance' ),
+							'name'  => __( 'Time (UTC)', 'axle-agent-approvals' ),
 							'value' => (string) $row['created'],
 						),
 						array(
-							'name'  => __( 'Agent', 'agent-governance' ),
+							'name'  => __( 'Agent', 'axle-agent-approvals' ),
 							'value' => (string) $row['agent'],
 						),
 						array(
-							'name'  => __( 'Call', 'agent-governance' ),
+							'name'  => __( 'Call', 'axle-agent-approvals' ),
 							'value' => trim( $row['method'] . ' ' . $row['target'] ),
 						),
 						array(
-							'name'  => __( 'Outcome', 'agent-governance' ),
+							'name'  => __( 'Outcome', 'axle-agent-approvals' ),
 							'value' => Admin\Display::outcome( (string) $row['decision'] ),
 						),
 						array(
-							'name'  => __( 'IP address', 'agent-governance' ),
+							'name'  => __( 'IP address', 'axle-agent-approvals' ),
 							'value' => (string) $row['ip'],
 						),
 						array(
-							'name'  => __( 'Input', 'agent-governance' ),
+							'name'  => __( 'Input', 'axle-agent-approvals' ),
 							'value' => (string) $row['input'],
 						),
 					),
@@ -176,24 +176,24 @@ final class Privacy implements Service {
 
 			foreach ( $requests as $row ) {
 				$data[] = array(
-					'group_id'    => 'agent-governance-requests',
-					'group_label' => __( 'AI agent requests held for approval', 'agent-governance' ),
-					'item_id'     => 'agent-governance-request-' . $row['id'],
+					'group_id'    => 'axle-agent-approvals-requests',
+					'group_label' => __( 'AI agent requests held for approval', 'axle-agent-approvals' ),
+					'item_id'     => 'axle-agent-approvals-request-' . $row['id'],
 					'data'        => array(
 						array(
-							'name'  => __( 'Time (UTC)', 'agent-governance' ),
+							'name'  => __( 'Time (UTC)', 'axle-agent-approvals' ),
 							'value' => (string) $row['created'],
 						),
 						array(
-							'name'  => __( 'Call', 'agent-governance' ),
+							'name'  => __( 'Call', 'axle-agent-approvals' ),
 							'value' => trim( $row['method'] . ' ' . $row['target'] ),
 						),
 						array(
-							'name'  => __( 'Status', 'agent-governance' ),
+							'name'  => __( 'Status', 'axle-agent-approvals' ),
 							'value' => Requests::status_label( (string) $row['status'] ),
 						),
 						array(
-							'name'  => __( 'Input', 'agent-governance' ),
+							'name'  => __( 'Input', 'axle-agent-approvals' ),
 							'value' => Redactor::encode( json_decode( (string) $row['input'], true ), 'input' ),
 						),
 					),
@@ -203,16 +203,16 @@ final class Privacy implements Service {
 
 		foreach ( $undone as $row ) {
 			$data[] = array(
-				'group_id'    => 'agent-governance-undone',
-				'group_label' => __( 'Agent changes you undid', 'agent-governance' ),
-				'item_id'     => 'agent-governance-undone-' . $row['id'],
+				'group_id'    => 'axle-agent-approvals-undone',
+				'group_label' => __( 'Agent changes you undid', 'axle-agent-approvals' ),
+				'item_id'     => 'axle-agent-approvals-undone-' . $row['id'],
 				'data'        => array(
 					array(
-						'name'  => __( 'Time (UTC)', 'agent-governance' ),
+						'name'  => __( 'Time (UTC)', 'axle-agent-approvals' ),
 						'value' => (string) $row['undone'],
 					),
 					array(
-						'name'  => __( 'Post ID', 'agent-governance' ),
+						'name'  => __( 'Post ID', 'axle-agent-approvals' ),
 						'value' => (string) (int) $row['post_id'],
 					),
 				),
@@ -254,7 +254,7 @@ final class Privacy implements Service {
 		return array(
 			'items_removed'  => $changed > 0,
 			'items_retained' => $changed > 0,
-			'messages'       => $changed > 0 ? array( __( 'AI agent calls were kept without the user, IP address and input, as a record that they happened.', 'agent-governance' ) ) : array(),
+			'messages'       => $changed > 0 ? array( __( 'AI agent calls were kept without the user, IP address and input, as a record that they happened.', 'axle-agent-approvals' ) ) : array(),
 			'done'           => $calls < 500 && $requests < 500 && $undone < 500,
 		);
 	}
@@ -269,10 +269,10 @@ final class Privacy implements Service {
 
 		$text = sprintf(
 			/* translators: %d: number of days. */
-			__( 'When an AI agent works on this site on your behalf, through an application password or the MCP adapter, we keep a record of each call: when it happened, which agent and account made it, the IP address it came from, what it asked for (with passwords and keys removed) and whether it was allowed. Calls that need approval are kept with their full input until an administrator decides, then with secrets removed. These records are deleted after %d days.', 'agent-governance' ),
+			__( 'When an AI agent works on this site on your behalf, through an application password or the MCP adapter, we keep a record of each call: when it happened, which agent and account made it, the IP address it came from, what it asked for (with passwords and keys removed) and whether it was allowed. Calls that need approval are kept with their full input until an administrator decides, then with secrets removed. These records are deleted after %d days.', 'axle-agent-approvals' ),
 			$this->settings->retention_days()
 		);
 
-		wp_add_privacy_policy_content( __( 'Agent Governance', 'agent-governance' ), '<p>' . esc_html( $text ) . '</p>' );
+		wp_add_privacy_policy_content( __( 'Axle Agent Approvals', 'axle-agent-approvals' ), '<p>' . esc_html( $text ) . '</p>' );
 	}
 }

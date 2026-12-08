@@ -2,16 +2,16 @@
 /**
  * Tests for object-level checks on requests, suggestions and evidence.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Evidence;
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\Review;
-use AryanX\Axle\AgentGovernance\Simulator;
-use AryanX\Axle\AgentGovernance\Suggestions;
+use AryanX\Axle\AgentApprovals\Evidence;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\Review;
+use AryanX\Axle\AgentApprovals\Simulator;
+use AryanX\Axle\AgentApprovals\Suggestions;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 
@@ -51,6 +51,7 @@ final class ReviewTest extends AgentTestCase {
 		Functions\when( 'get_post' )->justReturn( (object) array( 'ID' => 5 ) );
 		Functions\when( 'get_term' )->justReturn( (object) array( 'term_id' => 3 ) );
 		Functions\when( 'get_post_types' )->justReturn( array() );
+		Functions\when( 'get_taxonomies' )->justReturn( array() );
 	}
 
 	/**
@@ -86,11 +87,113 @@ final class ReviewTest extends AgentTestCase {
 		$this->assertTrue( Review::can( $this->request_about( array(), '/wp/v2/settings' ), 1 ) );
 		$this->assertFalse( Review::can( $this->request_about( array(), '/wp/v2/users' ), 2 ) );
 		$this->assertFalse( Review::can( $this->request_about( array(), '/wp/v2/plugins/akismet/akismet', 'DELETE' ), 2 ) );
-		$this->assertTrue( Review::can( $this->request_row(), 2 ), 'Calls with nothing to check pass.' );
+		$this->assertFalse( Review::can( $this->request_row(), 2 ), 'An ability is not a call this knows: it needs manage_options.' );
+		$this->assertTrue( Review::can( $this->request_row(), 1 ) );
+	}
+
+	/**
+	 * A REST request with a body.
+	 *
+	 * @param string $target Route.
+	 * @param string $method Method.
+	 * @param array  $body   Body.
+	 * @return array
+	 */
+	private function rest_call( string $target, string $method, array $body = array() ): array {
+		return $this->request_row(
+			array(
+				'source'  => 'rest',
+				'target'  => $target,
+				'method'  => $method,
+				'input'   => (string) wp_json_encode(
+					array(
+						'query' => array(),
+						'body'  => $body,
+					)
+				),
+				'dry_run' => '{"supported":true,"summary":"x","object":null}',
+			)
+		);
+	}
+
+	public function test_the_approver_needs_the_capability_for_what_the_call_would_do(): void {
+		$install  = $this->rest_call( '/wp/v2/plugins', 'POST', array( 'slug' => 'hello-dolly' ) );
+		$activate = $this->rest_call( '/wp/v2/plugins/akismet/akismet', 'POST', array( 'status' => 'active' ) );
+
+		$this->assertSame( array( array( 'install_plugins' ) ), Review::caps( $install ) );
+		$this->assertSame( array( array( 'install_plugins' ), array( 'activate_plugins' ) ), Review::caps( $this->rest_call( '/wp/v2/plugins', 'POST', array( 'slug' => 'x', 'status' => 'active' ) ) ) );
+		$this->assertSame( array( array( 'activate_plugins' ), array( 'activate_plugin', 'akismet/akismet.php' ) ), Review::caps( $activate ) );
+		$this->assertSame( array( array( 'delete_plugins' ), array( 'deactivate_plugin', 'akismet/akismet.php' ) ), Review::caps( $this->rest_call( '/wp/v2/plugins/akismet/akismet', 'DELETE' ) ) );
+		$this->assertSame( array( array( 'create_users' ), array( 'promote_users' ) ), Review::caps( $this->rest_call( '/wp/v2/users', 'POST', array( 'roles' => array( 'administrator' ) ) ) ) );
+		$this->assertSame( array( array( 'manage_options' ) ), Review::caps( $this->rest_call( '/wp/v2/settings', 'POST' ) ) );
+		$this->assertSame( array( array( 'edit_theme_options' ) ), Review::caps( $this->rest_call( '/wp/v2/menu-items/4', 'POST' ) ) );
+		$this->assertNull( Review::caps( $this->rest_call( '/my-plugin/v1/thing', 'POST' ) ), 'Unknown: the strictest rule.' );
+		$this->assertNull( Review::caps( $this->request_row() ), 'An ability: the strictest rule.' );
+
+		// An approver who may activate plugins but not install them cannot approve an install.
+		$this->user_caps[2] = array(
+			'activate_plugins' => true,
+			'activate_plugin'  => true,
+		);
+		$this->assertFalse( Review::can( $install, 2 ) );
+		$this->assertTrue( Review::can( $activate, 2 ) );
+
+		$this->user_caps[2]['install_plugins'] = true;
+		$this->assertTrue( Review::can( $install, 2 ) );
+	}
+
+	public function test_an_unknown_call_needs_manage_options_and_its_own_permission_check(): void {
+		$call = $this->rest_call( '/my-plugin/v1/things/3', 'POST', array( 'name' => 'x' ) );
+		$seen = array();
+		Functions\when( 'rest_get_server' )->justReturn(
+			new class( $seen ) {
+				/**
+				 * Who the permission callback ran as.
+				 *
+				 * @var array
+				 */
+				public $seen;
+
+				/**
+				 * Sets up.
+				 *
+				 * @param array $seen Who ran.
+				 */
+				public function __construct( array &$seen ) {
+					$this->seen = &$seen;
+				}
+
+				/**
+				 * One route, allowed only for user 1.
+				 *
+				 * @return array
+				 */
+				public function get_routes(): array {
+					return array(
+						'/my-plugin/v1/things/(?P<id>\\d+)' => array(
+							array(
+								'methods'             => array( 'POST' => true ),
+								'permission_callback' => function ( $request ) {
+									$this->seen[] = array( get_current_user_id(), $request->get_param( 'id' ), $request->get_param( 'name' ) );
+									return 1 === get_current_user_id();
+								},
+							),
+						),
+					);
+				}
+			}
+		);
+
+		$this->user_id = 9;
+		$this->assertTrue( Review::can( $call, 1 ) );
+		$this->user_caps[2]['manage_options'] = true;
+		$this->assertFalse( Review::can( $call, 2 ), 'manage_options is not enough when the call itself would be refused to them.' );
+		$this->assertSame( array( array( 1, '3', 'x' ), array( 2, '3', 'x' ) ), $seen, 'The check ran as each approver, with the call\'s own parameters.' );
+		$this->assertSame( 9, $this->user_id, 'The current user is back afterwards.' );
 	}
 
 	public function test_the_filter_has_the_last_word(): void {
-		\Brain\Monkey\Filters\expectApplied( 'agent_governance_can_review_request' )->once()->andReturn( false );
+		\Brain\Monkey\Filters\expectApplied( 'axle_agent_approvals_can_review_request' )->once()->andReturn( false );
 		$this->assertFalse( Review::can( $this->request_row(), 1 ) );
 	}
 
@@ -99,7 +202,7 @@ final class ReviewTest extends AgentTestCase {
 
 		$error = $this->approvals->approve( 7, 2 );
 
-		$this->assertSame( 'agent_governance_forbidden', $error->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_forbidden', $error->get_error_code() );
 		$this->assertSame( array(), $this->wpdb->updated );
 	}
 
@@ -165,7 +268,7 @@ final class ReviewTest extends AgentTestCase {
 	}
 
 	public function test_accepting_puts_the_rule_first_and_fires_the_action(): void {
-		$this->options['agent_governance_rules'] = array(
+		$this->options['axle_agent_approvals_rules'] = array(
 			array(
 				'id'      => 'old1',
 				'scope'   => 'default',
@@ -175,7 +278,7 @@ final class ReviewTest extends AgentTestCase {
 		);
 		$this->build();
 		$suggestions = new Suggestions( $this->settings, $this->requests, new Simulator( $this->settings, $this->log ) );
-		Actions\expectDone( 'agent_governance_suggestion_accepted' )->once();
+		Actions\expectDone( 'axle_agent_approvals_suggestion_accepted' )->once();
 
 		$rule = $suggestions->accept(
 			array(
@@ -189,13 +292,13 @@ final class ReviewTest extends AgentTestCase {
 			1
 		);
 
-		$this->assertSame( 'my/save', $this->options['agent_governance_rules'][0]['pattern'] );
-		$this->assertSame( 'old1', $this->options['agent_governance_rules'][1]['id'] );
-		$this->assertSame( $rule['id'], $this->options['agent_governance_rules'][0]['id'] );
+		$this->assertSame( 'my/save', $this->options['axle_agent_approvals_rules'][0]['pattern'] );
+		$this->assertSame( 'old1', $this->options['axle_agent_approvals_rules'][1]['id'] );
+		$this->assertSame( $rule['id'], $this->options['axle_agent_approvals_rules'][0]['id'] );
 	}
 
 	public function test_the_suggestion_threshold_and_pattern(): void {
-		\Brain\Monkey\Filters\expectApplied( 'agent_governance_suggestion_threshold' )->once()->andReturn( 1 );
+		\Brain\Monkey\Filters\expectApplied( 'axle_agent_approvals_suggestion_threshold' )->once()->andReturn( 1 );
 		$this->assertSame( 2, Suggestions::threshold() );
 		$this->assertSame( 'my/save', Suggestions::pattern_for( 'ability', '', 'my/save' ) );
 		$this->assertSame( 'PUT /wp/v2/posts/*/meta/*', Suggestions::pattern_for( 'rest', 'put', '/wp/v2/posts/12/meta/4' ) );
@@ -217,7 +320,7 @@ final class ReviewTest extends AgentTestCase {
 				),
 			),
 		);
-		Actions\expectDone( 'agent_governance_evidence_exported' )->once();
+		Actions\expectDone( 'axle_agent_approvals_evidence_exported' )->once();
 
 		$evidence = new Evidence( $this->log, $this->requests );
 		$file     = $evidence->export( 's1' );

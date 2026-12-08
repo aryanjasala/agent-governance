@@ -2,7 +2,7 @@
 parameters:
 	level: 6
 	paths:
-		- agent-governance.php
+		- axle-agent-approvals.php
 		- uninstall.php
 		- src
 	scanFiles:

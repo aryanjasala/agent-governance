@@ -2,10 +2,10 @@
 /**
  * Held agent calls waiting for a person.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -86,6 +86,19 @@ final class Requests {
 			'type' => substr( (string) ( $object['type'] ?? '' ), 0, 40 ),
 			'id'   => (int) ( $object['id'] ?? 0 ),
 		);
+	}
+
+	/**
+	 * The stored preview of a request, with secrets hidden again on the way out,
+	 * for every screen, email, webhook message and command that shows it.
+	 *
+	 * @param array $row The request row.
+	 * @return array supported, summary, object and changes. Empty when there is none.
+	 */
+	public static function preview( array $row ): array {
+		$preview = json_decode( (string) ( $row['dry_run'] ?? '' ), true );
+
+		return is_array( $preview ) ? Redactor::preview( $preview ) : array();
 	}
 
 	/**
@@ -271,7 +284,7 @@ final class Requests {
 	 * How many requests wait for this person to decide: only those they may open
 	 * and decide, never the site-wide number. Cached per person until one changes.
 	 *
-	 * Counts at most the newest 500 waiting requests (agent_governance_count_scan_limit).
+	 * Counts at most the newest 500 waiting requests (axle_agent_approvals_count_scan_limit).
 	 *
 	 * @param int $user_id User, 0 for the current one.
 	 * @return int
@@ -312,7 +325,7 @@ final class Requests {
 		 *
 		 * @param int $limit Default 500. 10 to 5000.
 		 */
-		$scan = max( 10, min( 5000, (int) apply_filters( 'agent_governance_count_scan_limit', 500 ) ) );
+		$scan = max( 10, min( 5000, (int) apply_filters( 'axle_agent_approvals_count_scan_limit', 500 ) ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table; the count built from it is cached per person.
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE status = %s AND created >= %s ORDER BY id DESC LIMIT %d', Schema::requests_table(), self::PENDING, gmdate( 'Y-m-d H:i:s', time() - Settings::request_ttl() ), $scan ), ARRAY_A );
@@ -486,12 +499,12 @@ final class Requests {
 	 */
 	public static function status_label( string $status ): string {
 		$labels = array(
-			self::PENDING  => __( 'Waiting for approval', 'agent-governance' ),
-			self::APPROVED => __( 'Approved, running', 'agent-governance' ),
-			self::REJECTED => __( 'Rejected', 'agent-governance' ),
-			self::EXPIRED  => __( 'Expired', 'agent-governance' ),
-			self::EXECUTED => __( 'Approved and executed', 'agent-governance' ),
-			self::FAILED   => __( 'Approved, but it failed', 'agent-governance' ),
+			self::PENDING  => __( 'Waiting for approval', 'axle-agent-approvals' ),
+			self::APPROVED => __( 'Approved, running', 'axle-agent-approvals' ),
+			self::REJECTED => __( 'Rejected', 'axle-agent-approvals' ),
+			self::EXPIRED  => __( 'Expired', 'axle-agent-approvals' ),
+			self::EXECUTED => __( 'Approved and executed', 'axle-agent-approvals' ),
+			self::FAILED   => __( 'Approved, but it failed', 'axle-agent-approvals' ),
 		);
 
 		return $labels[ $status ] ?? $status;

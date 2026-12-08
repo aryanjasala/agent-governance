@@ -2,10 +2,10 @@
 /**
  * Each approver's own notification settings.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -16,8 +16,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Preferences implements Service {
 
-	public const META   = 'agent_governance_notify';
-	public const ACTION = 'agent_governance_save_preferences';
+	public const META   = 'axle_agent_approvals_notify';
+	public const ACTION = 'axle_agent_approvals_save_preferences';
 
 	/**
 	 * Adds the profile section.
@@ -39,7 +39,7 @@ final class Preferences implements Service {
 		 * @param array $defaults email, reminder and notice, each a bool. Default all true.
 		 */
 		$filtered = (array) apply_filters(
-			'agent_governance_default_preferences',
+			'axle_agent_approvals_default_preferences',
 			array(
 				'email'    => true,
 				'reminder' => true,
@@ -96,7 +96,7 @@ final class Preferences implements Service {
 		 * @param array $clean   New settings.
 		 * @param array $old     Previous settings.
 		 */
-		do_action( 'agent_governance_preferences_saved', $user_id, $clean, $old );
+		do_action( 'axle_agent_approvals_preferences_saved', $user_id, $clean, $old );
 
 		return $clean;
 	}
@@ -129,18 +129,18 @@ final class Preferences implements Service {
 
 		$prefs = self::get( (int) $user->ID );
 		$rows  = array(
-			'email'    => __( 'Email me when an agent call is held for approval', 'agent-governance' ),
-			'reminder' => __( 'Email me before a waiting request expires', 'agent-governance' ),
-			'notice'   => __( 'Show the number of waiting requests in the toolbar', 'agent-governance' ),
+			'email'    => __( 'Email me when an agent call is held for approval', 'axle-agent-approvals' ),
+			'reminder' => __( 'Email me before a waiting request expires', 'axle-agent-approvals' ),
+			'notice'   => __( 'Show the number of waiting requests in the toolbar', 'axle-agent-approvals' ),
 		);
 
-		echo '<h2 id="agent-governance-notifications">' . esc_html__( 'Agent approval notifications', 'agent-governance' ) . '</h2>';
-		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">' . esc_html__( 'Tell me', 'agent-governance' ) . '</th><td>';
-		wp_nonce_field( self::ACTION, '_agent_governance_prefs' );
+		echo '<h2 id="axle-agent-approvals-notifications">' . esc_html__( 'Agent approval notifications', 'axle-agent-approvals' ) . '</h2>';
+		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">' . esc_html__( 'Tell me', 'axle-agent-approvals' ) . '</th><td>';
+		wp_nonce_field( self::ACTION, '_axle_agent_approvals_prefs' );
 		foreach ( $rows as $key => $label ) {
-			printf( '<label><input type="checkbox" name="agent_governance_notify[%1$s]" value="1"%2$s> %3$s</label><br>', esc_attr( $key ), checked( $prefs[ $key ], true, false ), esc_html( $label ) );
+			printf( '<label><input type="checkbox" name="axle_agent_approvals_notify[%1$s]" value="1"%2$s> %3$s</label><br>', esc_attr( $key ), checked( $prefs[ $key ], true, false ), esc_html( $label ) );
 		}
-		echo '<p class="description">' . esc_html__( 'You are only told about requests on things you could change yourself. You still decide in wp-admin, after you sign in.', 'agent-governance' ) . '</p></td></tr></tbody></table>';
+		echo '<p class="description">' . esc_html__( 'You are only told about requests on things you could change yourself. You still decide in wp-admin, after you sign in.', 'axle-agent-approvals' ) . '</p></td></tr></tbody></table>';
 	}
 
 	/**
@@ -150,17 +150,19 @@ final class Preferences implements Service {
 	 */
 	public function save_profile( $user_id ): void {
 		$user_id = (int) $user_id;
-		if ( get_current_user_id() !== $user_id || ! user_can( $user_id, Capability::effective() ) ) {
-			return;
-		}
 
-		$nonce = isset( $_POST['_agent_governance_prefs'] ) ? sanitize_text_field( wp_unslash( $_POST['_agent_governance_prefs'] ) ) : '';
+		// The section only shows on a person's own profile, so its nonce is only there.
+		$nonce = isset( $_POST['_axle_agent_approvals_prefs'] ) ? sanitize_text_field( wp_unslash( $_POST['_axle_agent_approvals_prefs'] ) ) : '';
 		if ( '' === $nonce || ! wp_verify_nonce( $nonce, self::ACTION ) ) {
 			return;
 		}
 
+		if ( get_current_user_id() !== $user_id || ! current_user_can( 'edit_user', $user_id ) || ! user_can( $user_id, Capability::effective() ) ) {
+			return;
+		}
+
 		// An unticked box is not sent, so a missing key means off.
-		$posted = isset( $_POST['agent_governance_notify'] ) && is_array( $_POST['agent_governance_notify'] ) ? array_map( 'absint', wp_unslash( $_POST['agent_governance_notify'] ) ) : array();
+		$posted = isset( $_POST['axle_agent_approvals_notify'] ) && is_array( $_POST['axle_agent_approvals_notify'] ) ? array_map( 'absint', wp_unslash( $_POST['axle_agent_approvals_notify'] ) ) : array();
 		self::save(
 			$user_id,
 			array(

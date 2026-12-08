@@ -1,7 +1,7 @@
 const path = require( 'path' );
 
 module.exports = {
-	SLUG: 'agent-governance',
+	SLUG: 'axle-agent-approvals',
 	// Each plugin has its own port, so its site can run next to the others.
 	// WP_PORT moves it (start the site with the same WP_PORT), WP_BASE_URL points the tests elsewhere.
 	BASE_URL: process.env.WP_BASE_URL || `http://localhost:${ process.env.WP_PORT || 8906 }`,
@@ -12,5 +12,5 @@ module.exports = {
 	// This plugin's own Docker site by default. A shared site can be used by pointing WP_COMPOSE_DIR at its compose folder.
 	COMPOSE_DIR: process.env.WP_COMPOSE_DIR || path.join( __dirname, '..', 'env' ),
 	// Options the plugin stores, cleared before each run.
-	OPTIONS: ['agent_governance_settings', 'agent_governance_rules', 'agent_governance_outbox', 'agent_governance_last_notified', 'agent_governance_reminded', 'agent_governance_webhook_status'],
+	OPTIONS: ['axle_agent_approvals_settings', 'axle_agent_approvals_rules', 'axle_agent_approvals_outbox', 'axle_agent_approvals_last_notified', 'axle_agent_approvals_reminded', 'axle_agent_approvals_webhook_status'],
 };

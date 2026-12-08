@@ -1,13 +1,13 @@
 /**
- * Tools > Agent Governance: confirmations, the rules table and live announcements.
+ * Tools > Axle Agent Approvals: confirmations, the rules table and live announcements.
  *
  * JS hooks (through wp.hooks, read on each use so later scripts can add them):
  *
- * - filter agentGovernance.confirmMessage ( message, action, button ): what the
+ * - filter axleAgentApprovals.confirmMessage ( message, action, button ): what the
  *   in-place confirmation says before approve, reject, rollback or pause. Return
  *   an empty string to skip the confirmation.
- * - action agentGovernance.confirmed ( action, button ): the person confirmed.
- * - action agentGovernance.ruleAdded ( row ): a new row was added to the rules table.
+ * - action axleAgentApprovals.confirmed ( action, button ): the person confirmed.
+ * - action axleAgentApprovals.ruleAdded ( row ): a new row was added to the rules table.
  */
 ( function () {
 	'use strict';
@@ -24,16 +24,16 @@
 
 	/** Words the page printed in the visitor's language, on the wrapper. */
 	function word( name, fallback ) {
-		const wrap = document.querySelector( '.agent-governance-wrap' );
+		const wrap = document.querySelector( '.axle-agent-approvals-wrap' );
 
-		return ( wrap && wrap.getAttribute( 'data-agent-governance-' + name ) ) || fallback;
+		return ( wrap && wrap.getAttribute( 'data-axle-agent-approvals-' + name ) ) || fallback;
 	}
 
 	let confirmCount = 0;
 
 	/** Removes an open confirmation and gives the focus back to the button that asked. */
 	function closeConfirm( box, restore ) {
-		const button = box.agentGovernanceButton;
+		const button = box.axleAgentApprovalsButton;
 		box.remove();
 		if ( restore && button ) {
 			button.removeAttribute( 'aria-expanded' );
@@ -48,20 +48,20 @@
 	 */
 	function askInPlace( button, message, action ) {
 		const form = button.closest( 'form' ) || button.parentNode;
-		const open = document.querySelector( '.axle-confirm[data-agent-governance-for]' );
+		const open = document.querySelector( '.axle-confirm[data-axle-agent-approvals-for]' );
 		if ( open ) {
 			closeConfirm( open, false );
 		}
 
-		const id = 'agent-governance-confirm-' + ( ++confirmCount );
+		const id = 'axle-agent-approvals-confirm-' + ( ++confirmCount );
 		const box = document.createElement( 'div' );
 		const danger = button.classList.contains( 'axle-button--danger' ) || 'rollback' === action;
 		box.className = 'axle-confirm' + ( danger ? ' axle-confirm--danger' : '' );
 		box.setAttribute( 'role', 'group' );
 		box.setAttribute( 'aria-labelledby', id );
-		box.setAttribute( 'data-agent-governance-for', action );
+		box.setAttribute( 'data-axle-agent-approvals-for', action );
 		box.tabIndex = -1;
-		box.agentGovernanceButton = button;
+		box.axleAgentApprovalsButton = button;
 
 		const text = document.createElement( 'p' );
 		text.id = id;
@@ -86,7 +86,7 @@
 		yes.addEventListener( 'click', function () {
 			const h = hooks();
 			if ( h ) {
-				h.doAction( 'agentGovernance.confirmed', action, button );
+				h.doAction( 'axleAgentApprovals.confirmed', action, button );
 			}
 			closeConfirm( box, false );
 			if ( form.requestSubmit ) {
@@ -118,21 +118,21 @@
 	}
 
 	document.addEventListener( 'click', function ( event ) {
-		const button = event.target.closest( '[data-agent-governance-confirm]' );
+		const button = event.target.closest( '[data-axle-agent-approvals-confirm]' );
 		if ( ! button ) {
 			return;
 		}
 
-		const action = button.getAttribute( 'data-agent-governance-action' ) || '';
-		let message = button.getAttribute( 'data-agent-governance-confirm' ) || '';
+		const action = button.getAttribute( 'data-axle-agent-approvals-action' ) || '';
+		let message = button.getAttribute( 'data-axle-agent-approvals-confirm' ) || '';
 		const h = hooks();
 		if ( h ) {
-			message = h.applyFilters( 'agentGovernance.confirmMessage', message, action, button );
+			message = h.applyFilters( 'axleAgentApprovals.confirmMessage', message, action, button );
 		}
 
 		if ( ! message ) {
 			if ( h ) {
-				h.doAction( 'agentGovernance.confirmed', action, button );
+				h.doAction( 'axleAgentApprovals.confirmed', action, button );
 			}
 			return;
 		}
@@ -144,11 +144,11 @@
 	// "Try this policy" can take a few seconds on a busy log: show that it is working.
 	document.addEventListener( 'submit', function ( event ) {
 		const submitter = event.submitter;
-		if ( ! submitter || ! submitter.classList.contains( 'agent-governance-try-button' ) ) {
+		if ( ! submitter || ! submitter.classList.contains( 'axle-agent-approvals-try-button' ) ) {
 			return;
 		}
 
-		const spinner = submitter.parentNode.querySelector( '.agent-governance-try-spinner' );
+		const spinner = submitter.parentNode.querySelector( '.axle-agent-approvals-try-spinner' );
 		if ( spinner ) {
 			spinner.classList.add( 'is-active' );
 		}
@@ -162,26 +162,26 @@
 
 	function toggleSubject( row ) {
 		const scope = row.querySelector( 'select[name$="[scope]"]' );
-		const subject = row.querySelector( '.agent-governance-subject' );
+		const subject = row.querySelector( '.axle-agent-approvals-subject' );
 		if ( scope && subject ) {
 			subject.hidden = 'default' === scope.value;
 		}
 	}
 
 	document.addEventListener( 'change', function ( event ) {
-		const row = event.target.closest( '.agent-governance-rule' );
+		const row = event.target.closest( '.axle-agent-approvals-rule' );
 		if ( row && event.target.matches( 'select[name$="[scope]"]' ) ) {
 			toggleSubject( row );
 		}
 	} );
 
 	document.addEventListener( 'click', function ( event ) {
-		if ( ! event.target.closest( '.agent-governance-add-rule' ) ) {
+		if ( ! event.target.closest( '.axle-agent-approvals-add-rule' ) ) {
 			return;
 		}
 
-		const body = document.querySelector( '.agent-governance-rules tbody' );
-		const template = body && body.querySelector( '.agent-governance-rule--new' );
+		const body = document.querySelector( '.axle-agent-approvals-rules tbody' );
+		const template = body && body.querySelector( '.axle-agent-approvals-rule--new' );
 		if ( ! template ) {
 			return;
 		}
@@ -190,7 +190,7 @@
 		const row = template.cloneNode( true );
 		row.setAttribute( 'data-index', String( index ) );
 		row.querySelectorAll( '[name]' ).forEach( function ( field ) {
-			field.name = field.name.replace( /^agent_governance_rules\[\d+\]/, 'agent_governance_rules[' + index + ']' );
+			field.name = field.name.replace( /^axle_agent_approvals_rules\[\d+\]/, 'axle_agent_approvals_rules[' + index + ']' );
 			if ( 'checkbox' === field.type ) {
 				field.checked = false;
 			} else if ( 'INPUT' === field.tagName ) {
@@ -207,45 +207,45 @@
 
 		const h = hooks();
 		if ( h ) {
-			h.doAction( 'agentGovernance.ruleAdded', row );
+			h.doAction( 'axleAgentApprovals.ruleAdded', row );
 		}
 	} );
 
-	document.querySelectorAll( '.agent-governance-rule' ).forEach( toggleSubject );
+	document.querySelectorAll( '.axle-agent-approvals-rule' ).forEach( toggleSubject );
 
 	// Next to the decision on a wide screen the raw input stays open; on a phone it stays folded.
 	if ( window.matchMedia && window.matchMedia( '(min-width: 1101px)' ).matches ) {
-		document.querySelectorAll( 'details.agent-governance-input' ).forEach( function ( details ) {
+		document.querySelectorAll( 'details.axle-agent-approvals-input' ).forEach( function ( details ) {
 			details.open = true;
 		} );
 	}
 
 	// Announce what happened after a form, and the result of a policy try.
-	document.querySelectorAll( '[data-agent-governance-speak]' ).forEach( function ( node ) {
-		speak( node.getAttribute( 'data-agent-governance-speak' ) );
+	document.querySelectorAll( '[data-axle-agent-approvals-speak]' ).forEach( function ( node ) {
+		speak( node.getAttribute( 'data-axle-agent-approvals-speak' ) );
 	} );
 
 	// Waiting requests in the browser tab title, on the queue. The heartbeat keeps it current.
-	const wrap = document.querySelector( '.agent-governance-wrap[data-agent-governance-pending]' );
-	if ( wrap && 'requests' === wrap.getAttribute( 'data-agent-governance-tab' ) ) {
+	const wrap = document.querySelector( '.axle-agent-approvals-wrap[data-axle-agent-approvals-pending]' );
+	if ( wrap && 'requests' === wrap.getAttribute( 'data-axle-agent-approvals-tab' ) ) {
 		const baseTitle = document.title.replace( /^\(\d+\) /, '' );
 
 		const showCount = function ( count ) {
 			count = parseInt( count, 10 ) || 0;
 			document.title = ( count > 0 ? '(' + count + ') ' : '' ) + baseTitle;
-			wrap.setAttribute( 'data-agent-governance-pending', String( count ) );
+			wrap.setAttribute( 'data-axle-agent-approvals-pending', String( count ) );
 		};
 
-		showCount( wrap.getAttribute( 'data-agent-governance-pending' ) );
+		showCount( wrap.getAttribute( 'data-axle-agent-approvals-pending' ) );
 
 		if ( window.jQuery ) {
 			// WordPress only runs the server side when the request carries data.
 			window.jQuery( document ).on( 'heartbeat-send', function ( event, data ) {
-				data.agent_governance = 'pending';
+				data.axle_agent_approvals = 'pending';
 			} );
 			window.jQuery( document ).on( 'heartbeat-tick', function ( event, data ) {
-				if ( data && undefined !== data.agent_governance_pending ) {
-					showCount( data.agent_governance_pending );
+				if ( data && undefined !== data.axle_agent_approvals_pending ) {
+					showCount( data.axle_agent_approvals_pending );
 				}
 			} );
 		}

@@ -2,10 +2,10 @@
 /**
  * Tests for telling agent calls apart and naming the agent.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
 use Brain\Monkey\Filters;
 use Mockery;
@@ -73,12 +73,12 @@ final class ClassifierTest extends AgentTestCase {
 	}
 
 	public function test_the_abilities_api_is_not_an_agent_route_by_default(): void {
-		$this->assertSame( array( '/mcp/' => 'mcp' ), \AryanX\Axle\AgentGovernance\Classifier::agent_routes() );
+		$this->assertSame( array( '/mcp/' => 'mcp' ), \AryanX\Axle\AgentApprovals\Classifier::agent_routes() );
 	}
 
 	public function test_the_is_agent_request_filter_can_count_cookie_ability_calls_again(): void {
 		$this->context->capture_rest( null, null, $this->rest( '/wp-abilities/v1/abilities/x/run' ) );
-		Filters\expectApplied( 'agent_governance_is_agent_request' )->once()->andReturnUsing(
+		Filters\expectApplied( 'axle_agent_approvals_is_agent_request' )->once()->andReturnUsing(
 			static function ( $is_agent, $signals ) {
 				return $is_agent || 0 === strpos( $signals['route'], '/wp-abilities/v1/' );
 			}
@@ -128,13 +128,13 @@ final class ClassifierTest extends AgentTestCase {
 
 	public function test_the_is_agent_request_filter_decides(): void {
 		$this->as_app_password();
-		Filters\expectApplied( 'agent_governance_is_agent_request' )->once()->with( true, Mockery::type( 'array' ) )->andReturn( false );
+		Filters\expectApplied( 'axle_agent_approvals_is_agent_request' )->once()->with( true, Mockery::type( 'array' ) )->andReturn( false );
 
 		$this->assertNull( $this->classifier->current() );
 	}
 
 	public function test_the_is_agent_request_filter_can_add_calls(): void {
-		Filters\expectApplied( 'agent_governance_is_agent_request' )->once()->with( false, Mockery::type( 'array' ) )->andReturn( true );
+		Filters\expectApplied( 'axle_agent_approvals_is_agent_request' )->once()->with( false, Mockery::type( 'array' ) )->andReturn( true );
 
 		$identity = $this->classifier->current();
 
@@ -144,7 +144,7 @@ final class ClassifierTest extends AgentTestCase {
 
 	public function test_the_identity_filter_renames_the_agent(): void {
 		$this->as_app_password();
-		Filters\expectApplied( 'agent_governance_identity' )->once()->andReturnUsing(
+		Filters\expectApplied( 'axle_agent_approvals_identity' )->once()->andReturnUsing(
 			static function ( $identity ) {
 				$identity['key']   = 'bot:support';
 				$identity['label'] = 'Support bot';
@@ -160,13 +160,13 @@ final class ClassifierTest extends AgentTestCase {
 
 	public function test_an_identity_without_a_key_is_ignored(): void {
 		$this->as_app_password();
-		Filters\expectApplied( 'agent_governance_identity' )->once()->andReturn( array( 'key' => '' ) );
+		Filters\expectApplied( 'axle_agent_approvals_identity' )->once()->andReturn( array( 'key' => '' ) );
 
 		$this->assertSame( 'app:aaaa-1111', $this->classifier->current()['key'] );
 	}
 
 	public function test_the_agent_routes_filter_adds_a_route(): void {
-		Filters\expectApplied( 'agent_governance_agent_routes' )->andReturn(
+		Filters\expectApplied( 'axle_agent_approvals_agent_routes' )->andReturn(
 			array(
 				'/my-agent/v1/' => 'My Agent',
 				''              => 'ignored',

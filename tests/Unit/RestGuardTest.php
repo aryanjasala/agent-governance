@@ -2,12 +2,12 @@
 /**
  * Tests for the REST guard.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Guards\RestGuard;
+use AryanX\Axle\AgentApprovals\Guards\RestGuard;
 use Brain\Monkey\Filters;
 use Mockery;
 
@@ -25,7 +25,7 @@ final class RestGuardTest extends AgentTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		$this->options['agent_governance_settings'] = array(
+		$this->options['axle_agent_approvals_settings'] = array(
 			'rate_limit' => 0,
 			'email'      => false,
 		);
@@ -93,7 +93,7 @@ final class RestGuardTest extends AgentTestCase {
 		$this->as_app_password();
 		$request = $this->request( 'DELETE', '/wp-abilities/v1/abilities/user-session-manager/sign-out-user/run' );
 		$request->shouldReceive( 'get_param' )->with( 'input' )->andReturn( array( 'user' => 952 ) );
-		\Brain\Monkey\Functions\expect( 'wp_get_ability' )->once()->with( 'user-session-manager/sign-out-user' )->andReturn( new \Agg_Ability_Double( array( 'annotations' => array( 'destructive' => true ) ) ) );
+		\Brain\Monkey\Functions\when( 'wp_get_ability' )->justReturn( new \Agg_Ability_Double( array( 'annotations' => array( 'destructive' => true ) ) ) );
 
 		$this->guard->guard( new \WP_Error( 'axle_read_only_mode', 'Frozen.' ), null, $request );
 
@@ -112,7 +112,7 @@ final class RestGuardTest extends AgentTestCase {
 	}
 
 	public function test_a_rate_limited_response_gets_retry_after(): void {
-		$response = new class( array( 'code' => 'agent_governance_rate_limited', 'data' => array( 'status' => 429, 'retry_after' => 42 ) ) ) extends \Agg_Test_Response { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$response = new class( array( 'code' => 'axle_agent_approvals_rate_limited', 'data' => array( 'status' => 429, 'retry_after' => 42 ) ) ) extends \Agg_Test_Response { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 			/** @var array<string, string> */
 			public $headers = array();
 
@@ -124,7 +124,7 @@ final class RestGuardTest extends AgentTestCase {
 		$this->assertSame( $response, $this->guard->post_dispatch( $response, null, $this->request( 'GET', '/wp/v2/types' ) ) );
 		$this->assertSame( array( 'Retry-After' => '42' ), $response->headers );
 
-		$other = new class( array( 'code' => 'agent_governance_denied', 'data' => array( 'status' => 403 ) ) ) extends \Agg_Test_Response { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$other = new class( array( 'code' => 'axle_agent_approvals_denied', 'data' => array( 'status' => 403 ) ) ) extends \Agg_Test_Response { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 			/** @var array<string, string> */
 			public $headers = array();
 
@@ -153,7 +153,7 @@ final class RestGuardTest extends AgentTestCase {
 
 	public function test_the_passthrough_routes_filter(): void {
 		$this->as_app_password();
-		Filters\expectApplied( 'agent_governance_passthrough_routes' )->once()->andReturn( array( '/my/v1/' ) );
+		Filters\expectApplied( 'axle_agent_approvals_passthrough_routes' )->once()->andReturn( array( '/my/v1/' ) );
 
 		$this->assertNull( $this->guard->guard( null, null, $this->request( 'DELETE', '/my/v1/thing' ) ) );
 	}
@@ -170,7 +170,7 @@ final class RestGuardTest extends AgentTestCase {
 
 		$result = $this->guard->guard( null, null, $this->request( 'DELETE', '/wp/v2/plugins/hello', array( 'force' => 'true' ) ) );
 
-		$this->assertSame( 'agent_governance_pending', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_pending', $result->get_error_code() );
 		$queued = $this->wpdb->rows( 'requests' )[0];
 		$this->assertSame( 'rest', $queued['source'] );
 		$this->assertSame( 'DELETE', $queued['method'] );

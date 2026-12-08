@@ -2,12 +2,12 @@
 /**
  * Tests for the ability guard on WordPress 7.1 and on 6.9 and 7.0.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Guards\AbilityGuard;
+use AryanX\Axle\AgentApprovals\Guards\AbilityGuard;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 
@@ -18,7 +18,7 @@ final class AbilityGuardTest extends AgentTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		$this->options['agent_governance_settings'] = array(
+		$this->options['axle_agent_approvals_settings'] = array(
 			'rate_limit' => 0,
 			'email'      => false,
 		);
@@ -104,7 +104,7 @@ final class AbilityGuardTest extends AgentTestCase {
 		$result = $args['execute_callback']( array( 'id' => 5 ) );
 
 		$this->assertFalse( $ran );
-		$this->assertSame( 'agent_governance_pending', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_pending', $result->get_error_code() );
 		$this->assertSame( 'my/delete', $this->wpdb->rows( 'requests' )[0]['target'] );
 	}
 
@@ -175,7 +175,7 @@ final class AbilityGuardTest extends AgentTestCase {
 	}
 
 	public function test_the_dispatch_abilities_filter_adds_dispatchers(): void {
-		Filters\expectApplied( 'agent_governance_dispatch_abilities' )->andReturn( array( 'my/router' ) );
+		Filters\expectApplied( 'axle_agent_approvals_dispatch_abilities' )->andReturn( array( 'my/router' ) );
 		$guard = new AbilityGuard( $this->gate, $this->context, true );
 
 		$this->assertSame( array( 'my/router' ), AbilityGuard::dispatchers() );
@@ -192,12 +192,12 @@ final class AbilityGuardTest extends AgentTestCase {
 
 	public function test_on_71_the_filter_refuses_and_the_callback_never_runs(): void {
 		$this->as_app_password();
-		$this->options['agent_governance_settings']['paused'] = true;
+		$this->options['axle_agent_approvals_settings']['paused'] = true;
 		$guard = new AbilityGuard( $this->gate, $this->context, true );
 
 		$result = $guard->pre_execute( new \WP_Filter_Sentinel(), 'my/save', array(), $this->ability( array() ) );
 
-		$this->assertSame( 'agent_governance_paused', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_paused', $result->get_error_code() );
 	}
 
 	public function test_on_71_an_allowed_call_is_logged_by_the_wrapper(): void {
@@ -228,7 +228,7 @@ final class AbilityGuardTest extends AgentTestCase {
 
 		$result = $guard->pre_execute( new \WP_Filter_Sentinel(), 'my/delete', array( 'id' => 1 ), $this->ability( array( 'destructive' => true ) ) );
 
-		$this->assertSame( 'agent_governance_pending', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_pending', $result->get_error_code() );
 		$this->assertCount( 1, $this->wpdb->rows( 'requests' ) );
 	}
 
@@ -245,12 +245,17 @@ final class AbilityGuardTest extends AgentTestCase {
 
 	public function test_on_71_the_ability_is_looked_up_when_core_does_not_pass_it(): void {
 		$this->as_app_password();
-		Functions\expect( 'wp_get_ability' )->atLeast()->once()->with( 'my/delete' )->andReturn( $this->ability( array( 'destructive' => true ) ) );
+		$ability = $this->ability( array( 'destructive' => true ) );
+		Functions\when( 'wp_get_ability' )->alias(
+			static function ( $name ) use ( $ability ) {
+				return 'my/delete' === $name ? $ability : null;
+			}
+		);
 		$guard = new AbilityGuard( $this->gate, $this->context, true );
 
 		$result = $guard->pre_execute( new \WP_Filter_Sentinel(), 'my/delete', array( 'id' => 1 ) );
 
-		$this->assertSame( 'agent_governance_pending', $result->get_error_code() );
+		$this->assertSame( 'axle_agent_approvals_pending', $result->get_error_code() );
 	}
 
 	public function test_on_71_an_agent_call_another_plugin_refused_is_logged(): void {

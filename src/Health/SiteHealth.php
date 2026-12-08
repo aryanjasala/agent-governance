@@ -2,24 +2,24 @@
 /**
  * Site Health check.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Health;
+namespace AryanX\Axle\AgentApprovals\Health;
 
-use AryanX\Axle\AgentGovernance\Admin\Page;
-use AryanX\Axle\AgentGovernance\Capability;
-use AryanX\Axle\AgentGovernance\Notifier;
-use AryanX\Axle\AgentGovernance\Webhook;
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\Schema;
-use AryanX\Axle\AgentGovernance\Service;
-use AryanX\Axle\AgentGovernance\Settings;
+use AryanX\Axle\AgentApprovals\Admin\Page;
+use AryanX\Axle\AgentApprovals\Capability;
+use AryanX\Axle\AgentApprovals\Notifier;
+use AryanX\Axle\AgentApprovals\Webhook;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\Schema;
+use AryanX\Axle\AgentApprovals\Service;
+use AryanX\Axle\AgentApprovals\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Adds an Agent Governance test to Tools > Site Health.
+ * Adds an Axle Agent Approvals test to Tools > Site Health.
  *
  * Critical when the tables are missing, since every agent call then goes
  * unrecorded, and when no role has the approver capability. Recommended when
@@ -67,9 +67,9 @@ final class SiteHealth implements Service {
 	 * @return array
 	 */
 	public function add_test( $tests ): array {
-		$tests                               = (array) $tests;
-		$tests['direct']['agent_governance'] = array(
-			'label' => __( 'Agent Governance', 'agent-governance' ),
+		$tests                                   = (array) $tests;
+		$tests['direct']['axle_agent_approvals'] = array(
+			'label' => __( 'Axle Agent Approvals', 'axle-agent-approvals' ),
 			'test'  => array( $this, 'run' ),
 		);
 
@@ -82,19 +82,19 @@ final class SiteHealth implements Service {
 	 * @return array Site Health result.
 	 */
 	public function run(): array {
-		$actions = sprintf( '<p><a href="%s">%s</a></p>', esc_url( Page::url( 'requests' ) ), esc_html__( 'Open Agent Governance', 'agent-governance' ) );
+		$actions = sprintf( '<p><a href="%s">%s</a></p>', esc_url( Page::url( 'requests' ) ), esc_html__( 'Open Axle Agent Approvals', 'axle-agent-approvals' ) );
 
 		if ( ! Schema::tables_exist() ) {
-			return self::result( 'critical', __( 'Agent calls are not being recorded', 'agent-governance' ), __( 'The Agent Governance tables are missing, so agent calls cannot be logged or held for approval. Deactivate and activate the plugin to create them.', 'agent-governance' ), $actions );
+			return self::result( 'critical', __( 'Agent calls are not being recorded', 'axle-agent-approvals' ), __( 'The Axle Agent Approvals tables are missing, so agent calls cannot be logged or held for approval. Deactivate and activate the plugin to create them.', 'axle-agent-approvals' ), $actions );
 		}
 
 		if ( ! Capability::granted() ) {
 			return self::result(
 				'critical',
-				__( 'No role can approve agent calls', 'agent-governance' ),
+				__( 'No role can approve agent calls', 'axle-agent-approvals' ),
 				sprintf(
 					/* translators: 1: capability name, 2: fallback capability name. */
-					__( 'No role has the %1$s capability any more, for example because a role clean-up removed it. Until a role has it again, anyone with the %2$s capability approves held agent calls. Give it back from the notice on Tools > AI Agents or with wp agent-governance restore-capability.', 'agent-governance' ),
+					__( 'No role has the %1$s capability any more, for example because a role clean-up removed it. Until a role has it again, anyone with the %2$s capability approves held agent calls. Give it back from the notice on Tools > AI Agents or with wp axle-agent-approvals restore-capability.', 'axle-agent-approvals' ),
 					Notifier::capability(),
 					Capability::fallback()
 				),
@@ -112,9 +112,9 @@ final class SiteHealth implements Service {
 		if ( ! $approvers ) {
 			return self::result(
 				'recommended',
-				__( 'Nobody can approve agent calls', 'agent-governance' ),
+				__( 'Nobody can approve agent calls', 'axle-agent-approvals' ),
 				/* translators: %s: capability name. */
-				sprintf( __( 'No user has the capability to approve held agent calls, so they wait until they expire. Give a user a role with the %s capability.', 'agent-governance' ), Notifier::capability() ),
+				sprintf( __( 'No user has the capability to approve held agent calls, so they wait until they expire. Give a user a role with the %s capability.', 'axle-agent-approvals' ), Notifier::capability() ),
 				$actions
 			);
 		}
@@ -123,9 +123,9 @@ final class SiteHealth implements Service {
 		if ( $oldest && time() - $oldest > HOUR_IN_SECONDS ) {
 			return self::result(
 				'recommended',
-				__( 'Agent calls are waiting for approval', 'agent-governance' ),
+				__( 'Agent calls are waiting for approval', 'axle-agent-approvals' ),
 				/* translators: %s: time span. */
-				sprintf( __( 'An agent call has waited %s for someone to approve or reject it. Agents keep waiting until it is decided or expires.', 'agent-governance' ), human_time_diff( $oldest, time() ) ),
+				sprintf( __( 'An agent call has waited %s for someone to approve or reject it. Agents keep waiting until it is decided or expires.', 'axle-agent-approvals' ), human_time_diff( $oldest, time() ) ),
 				$actions
 			);
 		}
@@ -134,10 +134,10 @@ final class SiteHealth implements Service {
 		if ( $webhook && ! $webhook['ok'] && '' !== (string) $this->settings->get( 'webhook_url' ) ) {
 			return self::result(
 				'recommended',
-				__( 'The approval webhook is failing', 'agent-governance' ),
+				__( 'The approval webhook is failing', 'axle-agent-approvals' ),
 				sprintf(
 					/* translators: %s: the reason, such as "The receiver answered HTTP 404." */
-					__( 'The last message to the approval webhook was not delivered. %s Approvers still get email. Check the address on the Policies screen and send a test.', 'agent-governance' ),
+					__( 'The last message to the approval webhook was not delivered. %s Approvers still get email. Check the address on the Policies screen and send a test.', 'axle-agent-approvals' ),
 					$webhook['message']
 				),
 				$actions
@@ -145,10 +145,10 @@ final class SiteHealth implements Service {
 		}
 
 		if ( $this->settings->is_paused() ) {
-			return self::result( 'recommended', __( 'Agent writes are paused', 'agent-governance' ), __( 'Every write by an AI agent is refused until someone resumes them. Reading still works.', 'agent-governance' ), $actions );
+			return self::result( 'recommended', __( 'Agent writes are paused', 'axle-agent-approvals' ), __( 'Every write by an AI agent is refused until someone resumes them. Reading still works.', 'axle-agent-approvals' ), $actions );
 		}
 
-		return self::result( 'good', __( 'AI agents are governed', 'agent-governance' ), __( 'Agent calls are logged, and risky ones wait for approval.', 'agent-governance' ), $actions );
+		return self::result( 'good', __( 'AI agents are governed', 'axle-agent-approvals' ), __( 'Agent calls are logged, and risky ones wait for approval.', 'axle-agent-approvals' ), $actions );
 	}
 
 	/**
@@ -165,12 +165,12 @@ final class SiteHealth implements Service {
 			'label'       => $label,
 			'status'      => $status,
 			'badge'       => array(
-				'label' => __( 'Security', 'agent-governance' ),
+				'label' => __( 'Security', 'axle-agent-approvals' ),
 				'color' => 'critical' === $status ? 'red' : 'blue',
 			),
 			'description' => '<p>' . esc_html( $description ) . '</p>',
 			'actions'     => $actions,
-			'test'        => 'agent_governance',
+			'test'        => 'axle_agent_approvals',
 		);
 	}
 }

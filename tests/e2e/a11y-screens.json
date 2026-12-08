@@ -4,82 +4,82 @@
   "exclude": [],
   "screens": [
     {
-      "name": "Tools > Agent Governance, nothing waiting",
+      "name": "Tools > Axle Agent Approvals, nothing waiting",
       "setup": [{ "js": "seed.js", "call": "clearGovernance" }],
-      "url": "/wp-admin/tools.php?page=agent-governance"
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals"
     },
     {
       "name": "Approval queue with held requests",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance",
-      "steps": [{ "waitFor": ".agent-governance-requests" }],
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals",
+      "steps": [{ "waitFor": ".axle-agent-approvals-requests" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "A held request with its preview",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=requests&agent_governance_request={seeded.pageRequest}",
-      "steps": [{ "waitFor": ".agent-governance-diff" }],
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals&tab=requests&axle_agent_approvals_request={seeded.pageRequest}",
+      "steps": [{ "waitFor": ".axle-agent-approvals-diff" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Activity log",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=activity",
-      "steps": [{ "waitFor": ".agent-governance-activity" }],
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals&tab=activity",
+      "steps": [{ "waitFor": ".axle-agent-approvals-activity" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Reviewing a session before rolling it back",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=sessions",
-      "steps": [{ "click": "tr:has-text(\"Shop assistant\") >> role=link[name=/Review/i]" }, { "waitFor": ".agent-governance-plan" }],
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals&tab=sessions",
+      "steps": [{ "click": "tr:has-text(\"Shop assistant\") >> role=link[name=/Review/i]" }, { "waitFor": ".axle-agent-approvals-plan" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Policies with rules",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=policies",
-      "steps": [{ "waitFor": ".agent-governance-rule" }],
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals&tab=policies",
+      "steps": [{ "waitFor": ".axle-agent-approvals-rule" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Get started card on a first visit",
       "setup": [{ "js": "seed.js", "call": "clearGovernance" }],
-      "url": "/wp-admin/tools.php?page=agent-governance",
-      "steps": [{ "waitFor": ".agent-governance-steps" }]
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals",
+      "steps": [{ "waitFor": ".axle-agent-approvals-steps" }]
     },
     {
       "name": "Policies, empty rules and the try controls",
       "setup": [{ "js": "seed.js", "call": "clearGovernance" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=policies",
-      "steps": [{ "waitFor": ".agent-governance-try" }]
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals&tab=policies",
+      "steps": [{ "waitFor": ".axle-agent-approvals-try" }]
     },
     {
       "name": "Result of trying a policy",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=policies",
-      "steps": [{ "click": "role=button[name=\"Try this policy\"]" }, { "waitFor": ".agent-governance-try-result" }],
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals&tab=policies",
+      "steps": [{ "click": "role=button[name=\"Try this policy\"]" }, { "waitFor": ".axle-agent-approvals-try-result" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "In-place confirmation before approving",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
-      "url": "/wp-admin/tools.php?page=agent-governance&tab=requests&agent_governance_request={seeded.pageRequest}",
+      "url": "/wp-admin/tools.php?page=axle-agent-approvals&tab=requests&axle_agent_approvals_request={seeded.pageRequest}",
       "steps": [{ "click": "role=button[name=\"Approve and run\"]" }, { "waitFor": ".axle-confirm" }],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     },
     {
       "name": "Profile, approval notifications",
       "url": "/wp-admin/profile.php",
-      "steps": [{ "waitFor": "#agent-governance-notifications" }],
-      "include": ["#agent-governance-notifications", "#agent-governance-notifications + .form-table"]
+      "steps": [{ "waitFor": "#axle-agent-approvals-notifications" }],
+      "include": ["#axle-agent-approvals-notifications", "#axle-agent-approvals-notifications + .form-table"]
     },
     {
       "name": "Toolbar count of requests waiting",
       "setup": [{ "js": "seed.js", "call": "seedActivity", "save": "seeded" }],
       "url": "/wp-admin/index.php",
-      "include": ["#wp-admin-bar-agent-governance"],
+      "include": ["#wp-admin-bar-axle-agent-approvals"],
       "cleanup": [{ "js": "seed.js", "call": "unseedActivity" }]
     }
   ],

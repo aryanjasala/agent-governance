@@ -2,14 +2,14 @@
 /**
  * Tests for the policy simulation.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Policy;
-use AryanX\Axle\AgentGovernance\Settings;
-use AryanX\Axle\AgentGovernance\Simulator;
+use AryanX\Axle\AgentApprovals\Policy;
+use AryanX\Axle\AgentApprovals\Settings;
+use AryanX\Axle\AgentApprovals\Simulator;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 
@@ -61,8 +61,8 @@ final class SimulatorTest extends AgentTestCase {
 	 * @param array[] $rules Rules.
 	 */
 	private function live_rules( array $rules, int $rate_limit = 0 ): void {
-		$this->options['agent_governance_rules']    = $rules;
-		$this->options['agent_governance_settings'] = array( 'rate_limit' => $rate_limit );
+		$this->options['axle_agent_approvals_rules']    = $rules;
+		$this->options['axle_agent_approvals_settings'] = array( 'rate_limit' => $rate_limit );
 		$this->build();
 		$this->simulator = new Simulator( $this->settings, $this->log );
 	}
@@ -215,7 +215,7 @@ final class SimulatorTest extends AgentTestCase {
 	}
 
 	public function test_the_same_window_logic_as_live_refuses_the_third_call(): void {
-		$this->options['agent_governance_settings'] = array( 'rate_limit' => 2 );
+		$this->options['axle_agent_approvals_settings'] = array( 'rate_limit' => 2 );
 		$this->wpdb->returns['get_var'][]           = 2;
 
 		$live = $this->policy->decide(
@@ -269,7 +269,7 @@ final class SimulatorTest extends AgentTestCase {
 			),
 			15
 		);
-		Filters\expectApplied( 'agent_governance_rules' )->andReturnUsing(
+		Filters\expectApplied( 'axle_agent_approvals_rules' )->andReturnUsing(
 			static function ( $rules ) {
 				$rules[] = array(
 					'id'      => 'code1',
@@ -336,7 +336,7 @@ final class SimulatorTest extends AgentTestCase {
 			array(),
 		);
 
-		Actions\expectDone( 'agent_governance_policy_simulated' )->once();
+		Actions\expectDone( 'axle_agent_approvals_policy_simulated' )->once();
 		$result = $this->simulator->run( array( 'live' => $this->simulator->live() ), 7 );
 
 		$this->assertSame( 2, $result['calls'] );
@@ -357,16 +357,16 @@ final class SimulatorTest extends AgentTestCase {
 	}
 
 	public function test_the_filters_clamp_the_window_the_cap_and_the_examples(): void {
-		Filters\expectApplied( 'agent_governance_simulation_days' )->once()->with( 30 )->andReturn( 9999 );
+		Filters\expectApplied( 'axle_agent_approvals_simulation_days' )->once()->with( 30 )->andReturn( 9999 );
 		$this->assertSame( 365, Simulator::days() );
 
-		Filters\expectApplied( 'agent_governance_simulation_max_calls' )->once()->andReturn( 5 );
+		Filters\expectApplied( 'axle_agent_approvals_simulation_max_calls' )->once()->andReturn( 5 );
 		$this->assertSame( 100, Simulator::max_calls() );
 
-		Filters\expectApplied( 'agent_governance_simulation_examples' )->once()->andReturn( 99 );
+		Filters\expectApplied( 'axle_agent_approvals_simulation_examples' )->once()->andReturn( 99 );
 		$this->assertSame( 10, Simulator::examples_limit() );
 
-		Filters\expectApplied( 'agent_governance_simulation_seconds' )->once()->andReturn( 0 );
+		Filters\expectApplied( 'axle_agent_approvals_simulation_seconds' )->once()->andReturn( 0 );
 		$this->assertSame( 1, Simulator::time_limit() );
 	}
 

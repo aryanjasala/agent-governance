@@ -2,12 +2,12 @@
 /**
  * Tests that every "waiting" number counts only what the person may decide.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Requests;
+use AryanX\Axle\AgentApprovals\Requests;
 use Brain\Monkey\Functions;
 
 /**
@@ -47,7 +47,8 @@ final class PerApproverTest extends AgentTestCase {
 		);
 		Functions\when( 'user_can' )->alias(
 			function ( $user, $cap, $id = 0 ) {
-				return 'edit_post' === $cap && ! empty( $this->user_caps[ (int) $user ][ (int) $id ] );
+				// Both are administrators, but only one may edit the secret draft.
+				return 'manage_options' === $cap || ( 'edit_post' === $cap && ! empty( $this->user_caps[ (int) $user ][ (int) $id ] ) );
 			}
 		);
 		Functions\when( 'post_type_exists' )->alias(
@@ -177,7 +178,7 @@ final class PerApproverTest extends AgentTestCase {
 		// Heartbeat, which feeds the tab title.
 		Requests::flush();
 		$this->table_answers();
-		$this->assertSame( 2, $this->notifier->heartbeat( array(), array( 'agent_governance' => 'pending' ) )['agent_governance_pending'] );
+		$this->assertSame( 2, $this->notifier->heartbeat( array(), array( 'axle_agent_approvals' => 'pending' ) )['axle_agent_approvals_pending'] );
 	}
 
 	public function test_an_approver_with_nothing_to_decide_sees_no_bar_item(): void {
@@ -194,7 +195,7 @@ final class PerApproverTest extends AgentTestCase {
 	public function test_the_scan_limit_filter_bounds_the_rows_read(): void {
 		Functions\when( 'apply_filters' )->alias(
 			static function ( $hook, $value ) {
-				return 'agent_governance_count_scan_limit' === $hook ? 20 : $value;
+				return 'axle_agent_approvals_count_scan_limit' === $hook ? 20 : $value;
 			}
 		);
 		$this->table_answers();

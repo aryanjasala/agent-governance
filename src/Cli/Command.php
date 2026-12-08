@@ -2,25 +2,25 @@
 /**
  * WP-CLI commands.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Cli;
+namespace AryanX\Axle\AgentApprovals\Cli;
 
-use AryanX\Axle\AgentGovernance\Approvals;
-use AryanX\Axle\AgentGovernance\Capability;
-use AryanX\Axle\AgentGovernance\Cleanup;
-use AryanX\Axle\AgentGovernance\Editor;
-use AryanX\Axle\AgentGovernance\Evidence;
-use AryanX\Axle\AgentGovernance\Log;
-use AryanX\Axle\AgentGovernance\Notifier;
-use AryanX\Axle\AgentGovernance\Preferences;
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\Rollback;
-use AryanX\Axle\AgentGovernance\Schema;
-use AryanX\Axle\AgentGovernance\Settings;
-use AryanX\Axle\AgentGovernance\Simulator;
-use AryanX\Axle\AgentGovernance\Webhook;
+use AryanX\Axle\AgentApprovals\Approvals;
+use AryanX\Axle\AgentApprovals\Capability;
+use AryanX\Axle\AgentApprovals\Cleanup;
+use AryanX\Axle\AgentApprovals\Editor;
+use AryanX\Axle\AgentApprovals\Evidence;
+use AryanX\Axle\AgentApprovals\Log;
+use AryanX\Axle\AgentApprovals\Notifier;
+use AryanX\Axle\AgentApprovals\Preferences;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\Rollback;
+use AryanX\Axle\AgentApprovals\Schema;
+use AryanX\Axle\AgentApprovals\Settings;
+use AryanX\Axle\AgentApprovals\Simulator;
+use AryanX\Axle\AgentApprovals\Webhook;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -29,11 +29,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * ## EXAMPLES
  *
- *     wp agent-governance pending
- *     wp agent-governance approve 12
- *     wp agent-governance reject 13 --reason="Not this post."
- *     wp agent-governance log --status=denied --format=json
- *     wp agent-governance rollback 6f0c2f8e-0a3e-4f53-9d1c-0d6a1f1c4b8a --dry-run
+ *     wp axle-agent-approvals pending
+ *     wp axle-agent-approvals approve 12
+ *     wp axle-agent-approvals reject 13 --reason="Not this post."
+ *     wp axle-agent-approvals log --status=denied --format=json
+ *     wp axle-agent-approvals rollback 6f0c2f8e-0a3e-4f53-9d1c-0d6a1f1c4b8a --dry-run
  */
 final class Command {
 
@@ -275,8 +275,8 @@ final class Command {
 		}
 
 		$data            = self::request_row( $row );
-		$data['input']   = json_decode( \AryanX\Axle\AgentGovernance\Redactor::encode( json_decode( (string) $row['input'], true ), 'input' ), true );
-		$data['dry_run'] = json_decode( (string) $row['dry_run'], true );
+		$data['input']   = json_decode( \AryanX\Axle\AgentApprovals\Redactor::encode( json_decode( (string) $row['input'], true ), 'input' ), true );
+		$data['dry_run'] = Requests::preview( $row );
 		$data['result']  = json_decode( (string) $row['result'], true );
 		$data['reason']  = (string) $row['reason'];
 
@@ -603,7 +603,7 @@ final class Command {
 	 * : A JSON file with the draft: "rules" (a list of scope, subject, pattern and action), "defaults" (readonly, write and destructive) and "rate_limit". Anything left out keeps its live value.
 	 *
 	 * [--without-rule=<id>]
-	 * : Try the live policy without this rule (see `wp agent-governance rules`), instead of a file.
+	 * : Try the live policy without this rule (see `wp axle-agent-approvals rules`), instead of a file.
 	 *
 	 * [--days=<days>]
 	 * : Days of history. The log only goes back as far as its retention setting.
@@ -625,8 +625,8 @@ final class Command {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp agent-governance simulate --policy=tighter.json --days=14
-	 *     wp agent-governance simulate --without-rule=3fa9c1d2 --format=json
+	 *     wp axle-agent-approvals simulate --policy=tighter.json --days=14
+	 *     wp axle-agent-approvals simulate --without-rule=3fa9c1d2 --format=json
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Options.
@@ -652,7 +652,7 @@ final class Command {
 		if ( isset( $assoc_args['without-rule'] ) ) {
 			$id = (string) $assoc_args['without-rule'];
 			if ( ! in_array( $id, array_column( $live['rules'], 'id' ), true ) ) {
-				\WP_CLI::error( sprintf( 'No rule with ID %s. See `wp agent-governance rules`.', $id ) );
+				\WP_CLI::error( sprintf( 'No rule with ID %s. See `wp axle-agent-approvals rules`.', $id ) );
 			}
 			$draft['rules'] = array_values(
 				array_filter(
@@ -721,44 +721,31 @@ final class Command {
 	}
 
 	/**
-	 * Writes a signed JSON evidence file for a session.
+	 * Prints a signed JSON evidence file for a session.
 	 *
 	 * The file lists the session's calls, what was decided for each, who approved
 	 * and how long it took, and carries a signature only this site can make.
-	 * Inputs and results are not in it.
+	 * Inputs and results are not in it. It goes to standard output: redirect it
+	 * to save it.
 	 *
 	 * ## OPTIONS
 	 *
 	 * <session>
-	 * : Session ID, from `wp agent-governance sessions`.
-	 *
-	 * [--file=<file>]
-	 * : Write the file here instead of printing it.
+	 * : Session ID, from `wp axle-agent-approvals sessions`.
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp agent-governance evidence app:6f0c2f8e@20261112T091500 --file=evidence.json
+	 *     wp axle-agent-approvals evidence app:6f0c2f8e@20261112T091500 > evidence.json
 	 *
-	 * @param array $args       Positional arguments.
-	 * @param array $assoc_args Options.
+	 * @param array $args Positional arguments.
 	 */
-	public function evidence( $args, $assoc_args ): void {
+	public function evidence( $args ): void {
 		$file = $this->evidence->export( (string) $args[0] );
 		if ( ! $file ) {
 			\WP_CLI::error( 'No calls in that session.' );
 		}
 
-		$text = Evidence::encode( $file );
-		if ( isset( $assoc_args['file'] ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents -- A local file named on the command line.
-			if ( false === file_put_contents( (string) $assoc_args['file'], $text . "\n" ) ) {
-				\WP_CLI::error( 'The file could not be written.' );
-			}
-			\WP_CLI::success( sprintf( 'Wrote %d calls to %s.', count( $file['payload']['calls'] ), $assoc_args['file'] ) );
-			return;
-		}
-
-		\WP_CLI::line( $text );
+		\WP_CLI::line( Evidence::encode( $file ) );
 	}
 
 	/**
@@ -767,7 +754,7 @@ final class Command {
 	 * ## OPTIONS
 	 *
 	 * <file>
-	 * : The JSON file from `wp agent-governance evidence`.
+	 * : The JSON file from `wp axle-agent-approvals evidence`.
 	 *
 	 * @subcommand verify-evidence
 	 *
@@ -869,7 +856,7 @@ final class Command {
 	 * ## OPTIONS
 	 *
 	 * <id>
-	 * : Rule ID, from `wp agent-governance rules`.
+	 * : Rule ID, from `wp axle-agent-approvals rules`.
 	 *
 	 * @subcommand delete-rule
 	 *
@@ -1003,14 +990,14 @@ final class Command {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp agent-governance notify-test
+	 *     wp axle-agent-approvals notify-test
 	 *
 	 * @subcommand notify-test
 	 */
 	public function notify_test(): void {
 		$webhook = new Webhook( $this->settings );
 		if ( ! $webhook->configured() ) {
-			\WP_CLI::error( 'No webhook is set. Use: wp agent-governance settings --webhook-url=<url>' );
+			\WP_CLI::error( 'No webhook is set. Use: wp axle-agent-approvals settings --webhook-url=<url>' );
 			return;
 		}
 
@@ -1051,7 +1038,7 @@ final class Command {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp agent-governance notify-user editor --reminder=off
+	 *     wp axle-agent-approvals notify-user editor --reminder=off
 	 *
 	 * @subcommand notify-user
 	 *
@@ -1102,7 +1089,7 @@ final class Command {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp agent-governance remind
+	 *     wp axle-agent-approvals remind
 	 */
 	public function remind(): void {
 		if ( ! $this->notifier ) {
@@ -1119,7 +1106,7 @@ final class Command {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp agent-governance restore-capability
+	 *     wp axle-agent-approvals restore-capability
 	 *
 	 * @subcommand restore-capability
 	 */
@@ -1150,7 +1137,7 @@ final class Command {
 	 * @return array
 	 */
 	private static function request_row( array $row ): array {
-		$preview = json_decode( (string) $row['dry_run'], true );
+		$preview = Requests::preview( $row );
 
 		return array(
 			'id'       => (int) $row['id'],
@@ -1159,7 +1146,7 @@ final class Command {
 			'identity' => $row['identity'],
 			'call'     => trim( $row['method'] . ' ' . $row['target'] ),
 			'status'   => Requests::is_overdue( $row ) ? Requests::EXPIRED : $row['status'],
-			'preview'  => is_array( $preview ) ? (string) ( $preview['summary'] ?? '' ) : '',
+			'preview'  => (string) ( $preview['summary'] ?? '' ),
 			'expires'  => gmdate( 'Y-m-d H:i:s', Requests::expires_at( $row ) ),
 			'session'  => $row['session'],
 		);

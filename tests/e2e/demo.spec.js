@@ -14,7 +14,7 @@ test( 'demo: an agent edit is held, reviewed and approved', async ( { browser } 
 	const shop = await agent( 'admin', 'Shop assistant' );
 	const writer = await agent( 'maria', 'Content assistant' );
 	createRules( shop.uuid );
-	wp( 'agent-governance', 'settings', '--email=off' );
+	wp( 'axle-agent-approvals', 'settings', '--email=off' );
 
 	await shop.call( 'GET', '/wp/v2/pages?per_page=20' );
 	await shop.call( 'POST', `/wp/v2/pages/${ ids.shipping }`, { content: 'Orders ship within 1 working day. Returns are free within 30 days.' } );
@@ -30,19 +30,19 @@ test( 'demo: an agent edit is held, reviewed and approved', async ( { browser } 
 	try {
 		await recordDemo( browser, async ( page, demo ) => {
 			await page.goto( '/wp-admin/' );
-			await expect( page.locator( '#wp-admin-bar-agent-governance' ) ).toBeVisible();
+			await expect( page.locator( '#wp-admin-bar-axle-agent-approvals' ) ).toBeVisible();
 			await demo.start();
 			await demo.pause( 1500 );
 
 			// The toolbar says an agent is waiting.
-			await demo.click( page.locator( '#wp-admin-bar-agent-governance > a' ), 300 );
-			await expect( page.locator( '.agent-governance-requests tbody tr' ) ).toHaveCount( 1 );
+			await demo.click( page.locator( '#wp-admin-bar-axle-agent-approvals > a' ), 300 );
+			await expect( page.locator( '.axle-agent-approvals-requests tbody tr' ) ).toHaveCount( 1 );
 			await demo.pause( 1500 );
 
 			// What would change, before and after.
-			await demo.click( page.locator( '.agent-governance-requests .row-title' ).first(), 300 );
-			await expect( page.locator( '.agent-governance-diff' ) ).toBeVisible();
-			await demo.moveTo( page.locator( '.agent-governance-field' ).first() );
+			await demo.click( page.locator( '.axle-agent-approvals-requests .row-title' ).first(), 300 );
+			await expect( page.locator( '.axle-agent-approvals-diff' ) ).toBeVisible();
+			await demo.moveTo( page.locator( '.axle-agent-approvals-field' ).first() );
 			await demo.pause( 2500 );
 
 			// Approve: it runs now, as Maria.
@@ -52,12 +52,12 @@ test( 'demo: an agent edit is held, reviewed and approved', async ( { browser } 
 
 			// The log has the held call and the approved one.
 			await demo.click( page.getByRole( 'link', { name: 'Activity' } ), 300 );
-			await expect( page.locator( '.agent-governance-activity tbody tr' ).first() ).toContainText( 'Executed' );
+			await expect( page.locator( '.axle-agent-approvals-activity tbody tr' ).first() ).toContainText( 'Executed' );
 			await demo.pause( 2500 );
 		} );
 	} finally {
-		wp( 'option', 'delete', 'agent_governance_rules' );
-		wp( 'option', 'delete', 'agent_governance_settings' );
+		wp( 'option', 'delete', 'axle_agent_approvals_rules' );
+		wp( 'option', 'delete', 'axle_agent_approvals_settings' );
 		removePeople();
 	}
 

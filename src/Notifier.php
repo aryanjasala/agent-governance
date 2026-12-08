@@ -2,13 +2,13 @@
 /**
  * Tells approvers about held requests.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
-use AryanX\Axle\AgentGovernance\Admin\AxleUi;
-use AryanX\Axle\AgentGovernance\Admin\Page;
+use AryanX\Axle\AgentApprovals\Admin\AxleUi;
+use AryanX\Axle\AgentApprovals\Admin\Page;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,10 +20,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Notifier implements Service {
 
-	public const FLUSH_HOOK      = 'agent_governance_flush_notifications';
-	public const OUTBOX_OPTION   = 'agent_governance_outbox';
-	public const LAST_OPTION     = 'agent_governance_last_notified';
-	public const REMINDED_OPTION = 'agent_governance_reminded';
+	public const FLUSH_HOOK      = 'axle_agent_approvals_flush_notifications';
+	public const OUTBOX_OPTION   = 'axle_agent_approvals_outbox';
+	public const LAST_OPTION     = 'axle_agent_approvals_last_notified';
+	public const REMINDED_OPTION = 'axle_agent_approvals_reminded';
 
 	/**
 	 * Settings.
@@ -90,7 +90,7 @@ final class Notifier implements Service {
 		 *
 		 * @param bool $show Default true.
 		 */
-		if ( ! apply_filters( 'agent_governance_show_admin_bar', true ) || ! $this->settings->get( 'notice' ) || ! is_admin_bar_showing() || ! current_user_can( self::capability() ) || ! Preferences::wants( get_current_user_id(), 'notice' ) ) {
+		if ( ! apply_filters( 'axle_agent_approvals_show_admin_bar', true ) || ! $this->settings->get( 'notice' ) || ! is_admin_bar_showing() || ! current_user_can( self::capability() ) || ! Preferences::wants( get_current_user_id(), 'notice' ) ) {
 			return;
 		}
 
@@ -101,14 +101,14 @@ final class Notifier implements Service {
 
 		$bar->add_node(
 			array(
-				'id'    => 'agent-governance',
+				'id'    => 'axle-agent-approvals',
 				/* translators: %d: number of requests. */
-				'title' => esc_html( sprintf( _n( '%d agent request waiting', '%d agent requests waiting', $count, 'agent-governance' ), $count ) ),
+				'title' => esc_html( sprintf( _n( '%d agent request waiting', '%d agent requests waiting', $count, 'axle-agent-approvals' ), $count ) ),
 				'href'  => Page::url( 'requests' ),
 			)
 		);
 		// Core hides unknown nodes on phones; this keeps it as an icon.
-		AxleUi::admin_bar_mobile( 'agent-governance', 'dashicons-shield' );
+		AxleUi::admin_bar_mobile( 'axle-agent-approvals', 'dashicons-shield' );
 	}
 
 	/**
@@ -120,8 +120,8 @@ final class Notifier implements Service {
 	 */
 	public function heartbeat( $response, $data = array() ): array {
 		$response = (array) $response;
-		if ( isset( $data['agent_governance'] ) && current_user_can( self::capability() ) ) {
-			$response['agent_governance_pending'] = $this->requests->pending_count_for( get_current_user_id() );
+		if ( isset( $data['axle_agent_approvals'] ) && current_user_can( self::capability() ) ) {
+			$response['axle_agent_approvals_pending'] = $this->requests->pending_count_for( get_current_user_id() );
 		}
 
 		return $response;
@@ -137,11 +137,11 @@ final class Notifier implements Service {
 		 * Filters the capability that may approve, reject and roll back agent calls
 		 * and see the activity log.
 		 *
-		 * @param string $capability Default agent_governance_approve, given to administrators
+		 * @param string $capability Default axle_agent_approvals_approve, given to administrators
 		 *                           on activation. While no role has it, manage_options
-		 *                           stands in (agent_governance_fallback_capability).
+		 *                           stands in (axle_agent_approvals_fallback_capability).
 		 */
-		$cap = (string) apply_filters( 'agent_governance_approver_capability', Schema::CAPABILITY );
+		$cap = (string) apply_filters( 'axle_agent_approvals_approver_capability', Schema::CAPABILITY );
 
 		return '' !== $cap ? $cap : Schema::CAPABILITY;
 	}
@@ -184,7 +184,7 @@ final class Notifier implements Service {
 		 * @param array    $request The request row.
 		 * @param string   $kind    held or reminder.
 		 */
-		$emails = (array) apply_filters( 'agent_governance_notify_recipients', $emails, $request, $kind );
+		$emails = (array) apply_filters( 'axle_agent_approvals_notify_recipients', $emails, $request, $kind );
 
 		return array_values( array_unique( array_filter( array_map( 'sanitize_email', array_map( 'strval', $emails ) ), 'is_email' ) ) );
 	}
@@ -215,7 +215,7 @@ final class Notifier implements Service {
 			 * @param array $request The request row.
 			 * @param int   $window  Seconds requests are gathered.
 			 */
-			do_action( 'agent_governance_notification_queued', $request, $window );
+			do_action( 'axle_agent_approvals_notification_queued', $request, $window );
 
 			return false;
 		}
@@ -303,7 +303,7 @@ final class Notifier implements Service {
 		 *
 		 * @param array[] $due The request rows.
 		 */
-		do_action( 'agent_governance_reminder_sent', $due );
+		do_action( 'axle_agent_approvals_reminder_sent', $due );
 
 		return count( $due );
 	}
@@ -345,7 +345,7 @@ final class Notifier implements Service {
 		 * @param string  $kind     held or reminder.
 		 * @param bool    $sent     Whether any email or webhook message went out.
 		 */
-		do_action( 'agent_governance_approvers_notified', $requests, $kind, $sent );
+		do_action( 'axle_agent_approvals_approvers_notified', $requests, $kind, $sent );
 
 		return $sent;
 	}
@@ -366,43 +366,43 @@ final class Notifier implements Service {
 		if ( 1 === $count && 'held' === $kind ) {
 			$subject = sprintf(
 				/* translators: 1: site name, 2: request ID. */
-				__( '[%1$s] Agent request #%2$d needs approval', 'agent-governance' ),
+				__( '[%1$s] Agent request #%2$d needs approval', 'axle-agent-approvals' ),
 				$site,
 				(int) $request['id']
 			);
 			/* translators: %s: agent name. */
-			$lines = array( sprintf( __( 'An AI agent is waiting for your approval: %s.', 'agent-governance' ), Log::identity_label( $request ) ), '' );
+			$lines = array( sprintf( __( 'An AI agent is waiting for your approval: %s.', 'axle-agent-approvals' ), Log::identity_label( $request ) ), '' );
 		} elseif ( 'held' === $kind ) {
 			/* translators: 1: site name, 2: number of requests. */
-			$subject = sprintf( __( '[%1$s] %2$d agent requests need approval', 'agent-governance' ), $site, $count );
+			$subject = sprintf( __( '[%1$s] %2$d agent requests need approval', 'axle-agent-approvals' ), $site, $count );
 			/* translators: %d: number of requests. */
-			$lines = array( sprintf( __( 'AI agents are waiting for your approval: %d requests.', 'agent-governance' ), $count ), '' );
+			$lines = array( sprintf( __( 'AI agents are waiting for your approval: %d requests.', 'axle-agent-approvals' ), $count ), '' );
 		} else {
 			/* translators: 1: site name, 2: number of requests. */
-			$subject = sprintf( _n( '[%1$s] Reminder: %2$d agent request expires soon', '[%1$s] Reminder: %2$d agent requests expire soon', $count, 'agent-governance' ), $site, $count );
+			$subject = sprintf( _n( '[%1$s] Reminder: %2$d agent request expires soon', '[%1$s] Reminder: %2$d agent requests expire soon', $count, 'axle-agent-approvals' ), $site, $count );
 			/* translators: %d: number of requests. */
-			$lines = array( sprintf( _n( '%d agent request has waited a long time and will expire if nobody decides it.', '%d agent requests have waited a long time and will expire if nobody decides them.', $count, 'agent-governance' ), $count ), '' );
+			$lines = array( sprintf( _n( '%d agent request has waited a long time and will expire if nobody decides it.', '%d agent requests have waited a long time and will expire if nobody decides them.', $count, 'axle-agent-approvals' ), $count ), '' );
 		}
 
 		foreach ( $requests as $row ) {
-			$preview = json_decode( (string) $row['dry_run'], true );
+			$preview = Requests::preview( $row );
 			if ( $count > 1 || 'held' !== $kind ) {
 				/* translators: 1: request ID, 2: agent name. */
-				$lines[] = sprintf( __( 'Request #%1$d from %2$s', 'agent-governance' ), (int) $row['id'], Log::identity_label( $row ) );
+				$lines[] = sprintf( __( 'Request #%1$d from %2$s', 'axle-agent-approvals' ), (int) $row['id'], Log::identity_label( $row ) );
 			}
 			/* translators: 1: method, 2: ability name or REST route. */
-			$lines[] = sprintf( __( 'Call: %1$s %2$s', 'agent-governance' ), (string) $row['method'], (string) $row['target'] );
-			if ( is_array( $preview ) && ! empty( $preview['summary'] ) ) {
+			$lines[] = sprintf( __( 'Call: %1$s %2$s', 'axle-agent-approvals' ), (string) $row['method'], (string) $row['target'] );
+			if ( ! empty( $preview['summary'] ) ) {
 				/* translators: %s: dry-run summary. */
-				$lines[] = sprintf( __( 'What it would do: %s', 'agent-governance' ), (string) $preview['summary'] );
+				$lines[] = sprintf( __( 'What it would do: %s', 'axle-agent-approvals' ), (string) $preview['summary'] );
 			}
 			/* translators: %s: link to the request. */
-			$lines[] = sprintf( __( 'Review it: %s', 'agent-governance' ), Page::request_url( (int) $row['id'] ) );
+			$lines[] = sprintf( __( 'Review it: %s', 'axle-agent-approvals' ), Page::request_url( (int) $row['id'] ) );
 			/* translators: %s: how long until it expires, such as "1 day". */
-			$lines[] = sprintf( __( 'It expires in %s if nobody decides.', 'agent-governance' ), human_time_diff( time(), Requests::expires_at( $row ) ) );
+			$lines[] = sprintf( __( 'It expires in %s if nobody decides.', 'axle-agent-approvals' ), human_time_diff( time(), Requests::expires_at( $row ) ) );
 			$lines[] = '';
 		}
-		$lines[] = __( 'The link opens wp-admin. You sign in and confirm there. Nothing is approved from this email.', 'agent-governance' );
+		$lines[] = __( 'The link opens wp-admin. You sign in and confirm there. Nothing is approved from this email.', 'axle-agent-approvals' );
 
 		$email = array(
 			'to'      => array( $address ),
@@ -419,7 +419,7 @@ final class Notifier implements Service {
 		 * @param array[]     $requests Every request in the email: one, or a burst.
 		 * @param string      $kind     held or reminder.
 		 */
-		$email = apply_filters( 'agent_governance_notification_email', $email, $request, $requests, $kind );
+		$email = apply_filters( 'axle_agent_approvals_notification_email', $email, $request, $requests, $kind );
 		if ( ! is_array( $email ) || empty( $email['to'] ) ) {
 			return false;
 		}

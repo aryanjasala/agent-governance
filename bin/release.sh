@@ -15,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-slug="agent-governance"
+slug="axle-agent-approvals"
 main_file="$slug.php"
 
 header_version() {

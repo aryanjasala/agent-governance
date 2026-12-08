@@ -2,10 +2,10 @@
 /**
  * Puts back what an agent session changed.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -67,7 +67,7 @@ final class Rollback {
 					'target'  => (string) $row['target'],
 					'method'  => (string) $row['method'],
 					'created' => (string) $row['created'],
-					'note'    => __( 'Not reversible here: no post changes were recorded for this call.', 'agent-governance' ),
+					'note'    => __( 'Not reversible here: no post changes were recorded for this call.', 'axle-agent-approvals' ),
 				);
 				continue;
 			}
@@ -83,7 +83,7 @@ final class Rollback {
 						'method'  => (string) $row['method'],
 						'created' => (string) $row['created'],
 						/* translators: 1: post title, 2: post ID. */
-						'note'    => sprintf( __( 'Not reversible here: "%1$s" (#%2$d) was deleted permanently.', 'agent-governance' ), (string) ( $change['title'] ?? '' ), $post_id ),
+						'note'    => sprintf( __( 'Not reversible here: "%1$s" (#%2$d) was deleted permanently.', 'axle-agent-approvals' ), (string) ( $change['title'] ?? '' ), $post_id ),
 					);
 					continue;
 				}
@@ -129,31 +129,31 @@ final class Rollback {
 
 		if ( ! $post ) {
 			$item['possible'] = false;
-			$item['note']     = __( 'The post no longer exists.', 'agent-governance' );
+			$item['note']     = __( 'The post no longer exists.', 'axle-agent-approvals' );
 		} elseif ( ! self::may( (string) $item['action'], $post_id ) ) {
 			// Whoever rolls back may only touch what they could edit themselves, and may not read titles of the rest.
 			$item['possible'] = false;
 			$item['denied']   = true;
 			/* translators: %d: post ID. */
-			$item['title'] = sprintf( __( 'Post #%d', 'agent-governance' ), $post_id );
-			$item['note']  = __( 'You are not allowed to change this post, so it stays as it is.', 'agent-governance' );
+			$item['title'] = sprintf( __( 'Post #%d', 'axle-agent-approvals' ), $post_id );
+			$item['note']  = __( 'You are not allowed to change this post, so it stays as it is.', 'axle-agent-approvals' );
 		} elseif ( 'trash' === $item['action'] ) {
-			$item['note'] = 'trash' === $post->post_status ? __( 'Already in the trash.', 'agent-governance' ) : __( 'Created by the agent. Moves to the trash.', 'agent-governance' );
+			$item['note'] = 'trash' === $post->post_status ? __( 'Already in the trash.', 'axle-agent-approvals' ) : __( 'Created by the agent. Moves to the trash.', 'axle-agent-approvals' );
 			if ( 'trash' === $post->post_status ) {
 				$item['possible'] = false;
 			}
 		} elseif ( $item['revision_id'] && ! wp_get_post_revision( $item['revision_id'] ) ) {
 			$item['possible'] = false;
-			$item['note']     = __( 'The revision saved before the change was deleted.', 'agent-governance' );
+			$item['note']     = __( 'The revision saved before the change was deleted.', 'axle-agent-approvals' );
 		} elseif ( ! $item['revision_id'] && ! $item['fields'] ) {
 			$item['possible'] = false;
-			$item['note']     = __( 'Nothing was saved to restore from.', 'agent-governance' );
+			$item['note']     = __( 'Nothing was saved to restore from.', 'axle-agent-approvals' );
 		} else {
 			$item['note'] = $item['revision_id']
 				/* translators: %s: post status, such as publish. */
-				? sprintf( __( 'Restores the revision saved before the agent changed it, with status "%s".', 'agent-governance' ), $item['status'] )
+				? sprintf( __( 'Restores the revision saved before the agent changed it, with status "%s".', 'axle-agent-approvals' ), $item['status'] )
 				/* translators: %s: post status, such as publish. */
-				: sprintf( __( 'Restores the title, content and excerpt saved before the agent changed it, with status "%s".', 'agent-governance' ), $item['status'] );
+				: sprintf( __( 'Restores the title, content and excerpt saved before the agent changed it, with status "%s".', 'axle-agent-approvals' ), $item['status'] );
 		}
 
 		return $item;
@@ -208,7 +208,7 @@ final class Rollback {
 		 * @param array  $result restored, trashed, failed, skipped and denied counts.
 		 * @param array  $plan   What was planned: posts, other and rows.
 		 */
-		do_action( 'agent_governance_session_rolled_back', $scope, $result, $plan );
+		do_action( 'axle_agent_approvals_session_rolled_back', $scope, $result, $plan );
 
 		return $result;
 	}
@@ -238,24 +238,24 @@ final class Rollback {
 
 		$post = get_post( $post_id );
 		if ( ! $found || ! $post ) {
-			return new \WP_Error( 'agent_governance_nothing_to_undo', __( 'There is nothing to undo for this post.', 'agent-governance' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'axle_agent_approvals_nothing_to_undo', __( 'There is nothing to undo for this post.', 'axle-agent-approvals' ), array( 'status' => 404 ) );
 		}
 
 		$item = $this->item( $post_id, $found );
 		if ( ! empty( $item['denied'] ) ) {
-			return new \WP_Error( 'agent_governance_forbidden', __( 'You are not allowed to change this post.', 'agent-governance' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'axle_agent_approvals_forbidden', __( 'You are not allowed to change this post.', 'axle-agent-approvals' ), array( 'status' => 403 ) );
 		}
 		if ( ! $item['possible'] ) {
-			return new \WP_Error( 'agent_governance_cannot_undo', (string) $item['note'], array( 'status' => 409 ) );
+			return new \WP_Error( 'axle_agent_approvals_cannot_undo', (string) $item['note'], array( 'status' => 409 ) );
 		}
 
 		if ( ! $force && self::edited_since( $post, $row ) ) {
-			return new \WP_Error( 'agent_governance_edited_since', __( 'Somebody saved this post after the agent changed it. Undoing now would also remove their changes.', 'agent-governance' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'axle_agent_approvals_edited_since', __( 'Somebody saved this post after the agent changed it. Undoing now would also remove their changes.', 'axle-agent-approvals' ), array( 'status' => 409 ) );
 		}
 
 		if ( 'trash' === $item['action'] ) {
 			if ( ! wp_trash_post( $post_id ) ) {
-				return new \WP_Error( 'agent_governance_undo_failed', __( 'The post could not be moved to the trash.', 'agent-governance' ), array( 'status' => 500 ) );
+				return new \WP_Error( 'axle_agent_approvals_undo_failed', __( 'The post could not be moved to the trash.', 'axle-agent-approvals' ), array( 'status' => 500 ) );
 			}
 
 			return array(
@@ -270,7 +270,7 @@ final class Rollback {
 		}
 
 		if ( ! $this->restore( $item ) ) {
-			return new \WP_Error( 'agent_governance_undo_failed', __( 'The post could not be restored.', 'agent-governance' ), array( 'status' => 500 ) );
+			return new \WP_Error( 'axle_agent_approvals_undo_failed', __( 'The post could not be restored.', 'axle-agent-approvals' ), array( 'status' => 500 ) );
 		}
 
 		return array(
@@ -292,7 +292,7 @@ final class Rollback {
 		 *
 		 * @param int $seconds Default 5.
 		 */
-		$slack    = max( 0, (int) apply_filters( 'agent_governance_edited_since_slack', 5 ) );
+		$slack    = max( 0, (int) apply_filters( 'axle_agent_approvals_edited_since_slack', 5 ) );
 		$modified = (int) strtotime( (string) $post->post_modified_gmt . ' UTC' );
 		$logged   = (int) strtotime( (string) $row['created'] . ' UTC' );
 
@@ -373,6 +373,6 @@ final class Rollback {
 		 *
 		 * @param string $url Default Activity Log with Undo's screen when it is active, otherwise empty.
 		 */
-		return sanitize_url( (string) apply_filters( 'agent_governance_undo_url', $url ) );
+		return sanitize_url( (string) apply_filters( 'axle_agent_approvals_undo_url', $url ) );
 	}
 }

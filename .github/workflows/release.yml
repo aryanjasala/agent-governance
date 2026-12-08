@@ -84,13 +84,13 @@ jobs:
             echo
             echo "### Install"
             echo
-            echo "Download \`agent-governance.zip\` below and upload it under **Plugins > Add New Plugin > Upload Plugin**, or run:"
+            echo "Download \`axle-agent-approvals.zip\` below and upload it under **Plugins > Add New Plugin > Upload Plugin**, or run:"
             echo
             echo '```'
-            echo "wp plugin install https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/agent-governance.zip --activate"
+            echo "wp plugin install https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/axle-agent-approvals.zip --activate"
             echo '```'
             echo
-            echo "SHA-256 of the zip: \`$(sha256sum dist/agent-governance.zip | cut -d ' ' -f 1)\`"
+            echo "SHA-256 of the zip: \`$(sha256sum dist/axle-agent-approvals.zip | cut -d ' ' -f 1)\`"
             if [ -n "$previous" ]; then
               echo
               echo "**Full diff:** https://github.com/$GITHUB_REPOSITORY/compare/$previous...v$VERSION"
@@ -104,9 +104,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v$VERSION" "dist/agent-governance.zip" \
+          gh release create "v$VERSION" "dist/axle-agent-approvals.zip" \
             --target "$GITHUB_SHA" \
-            --title "Agent Governance $VERSION" \
+            --title "Axle Agent Approvals $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md"
 
   wordpress-org:
@@ -124,5 +124,5 @@ jobs:
         env:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
-          SLUG: agent-governance
+          SLUG: axle-agent-approvals
           VERSION: ${{ needs.release.outputs.version }}

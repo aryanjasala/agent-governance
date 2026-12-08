@@ -1,26 +1,26 @@
 <?php
 /**
- * Base class for Agent Governance unit tests.
+ * Base class for Axle Agent Approvals unit tests.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Tests\Unit;
+namespace AryanX\Axle\AgentApprovals\Tests\Unit;
 
-use AryanX\Axle\AgentGovernance\Approvals;
-use AryanX\Axle\AgentGovernance\Classifier;
-use AryanX\Axle\AgentGovernance\Context;
-use AryanX\Axle\AgentGovernance\DryRun;
-use AryanX\Axle\AgentGovernance\Gate;
-use AryanX\Axle\AgentGovernance\Log;
-use AryanX\Axle\AgentGovernance\Notifier;
-use AryanX\Axle\AgentGovernance\Policy;
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\Rollback;
-use AryanX\Axle\AgentGovernance\Settings;
+use AryanX\Axle\AgentApprovals\Approvals;
+use AryanX\Axle\AgentApprovals\Classifier;
+use AryanX\Axle\AgentApprovals\Context;
+use AryanX\Axle\AgentApprovals\DryRun;
+use AryanX\Axle\AgentApprovals\Gate;
+use AryanX\Axle\AgentApprovals\Log;
+use AryanX\Axle\AgentApprovals\Notifier;
+use AryanX\Axle\AgentApprovals\Policy;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\Rollback;
+use AryanX\Axle\AgentApprovals\Settings;
 use Brain\Monkey\Functions;
 
-require_once dirname( __DIR__ ) . '/Stubs/agent-governance.php';
+require_once dirname( __DIR__ ) . '/Stubs/axle-agent-approvals.php';
 
 /**
  * Wires the real services to an in-memory $wpdb, with the WordPress functions
@@ -71,7 +71,7 @@ abstract class AgentTestCase extends TestCase {
 		$this->cache     = array();
 		$this->user_meta = array();
 		$this->scheduled = array();
-		$this->caps      = array( 'agent_governance_approve' => true );
+		$this->caps      = array( 'axle_agent_approvals_approve' => true );
 		$this->users     = array(
 			1 => (object) array(
 				'ID'           => 1,
@@ -123,6 +123,26 @@ abstract class AgentTestCase extends TestCase {
 		Functions\when( 'current_user_can' )->alias(
 			function ( $cap ) {
 				return ! empty( $this->caps[ $cap ] );
+			}
+		);
+		// Approvers hold what the call needs unless a test says otherwise.
+		Functions\when( 'user_can' )->justReturn( true );
+		Functions\when( 'is_serialized' )->alias(
+			static function ( $data ) {
+				return is_string( $data ) && 1 === preg_match( '/^(?:a:\d+:\{|s:\d+:"|i:-?\d+;|b:[01];|d:[^;]+;|N;|O:\d+:")/', trim( $data ) );
+			}
+		);
+		Functions\when( 'wp_get_ability' )->justReturn( null );
+		Functions\when( 'rest_get_server' )->justReturn(
+			new class() {
+				/**
+				 * No routes.
+				 *
+				 * @return array
+				 */
+				public function get_routes(): array {
+					return array();
+				}
 			}
 		);
 		Functions\when( 'wp_cache_get' )->alias(
@@ -230,7 +250,7 @@ abstract class AgentTestCase extends TestCase {
 			'Administrator',
 			array(
 				'manage_options'           => true,
-				'agent_governance_approve' => true,
+				'axle_agent_approvals_approve' => true,
 			)
 		);
 		$this->roles->add( 'editor', 'Editor', array( 'edit_posts' => true ) );

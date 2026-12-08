@@ -2,10 +2,10 @@
 /**
  * From a post to the agent calls that changed it.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -40,9 +40,9 @@ final class PostIndex implements Service {
 	 * Adds the hooks.
 	 */
 	public function register(): void {
-		add_action( 'agent_governance_call_logged', array( $this, 'record' ), 10, 1 );
-		add_action( 'agent_governance_session_rolled_back', array( $this, 'session_rolled_back' ), 10, 3 );
-		add_action( 'agent_governance_cleaned_up', array( $this, 'purge_old' ) );
+		add_action( 'axle_agent_approvals_call_logged', array( $this, 'record' ), 10, 1 );
+		add_action( 'axle_agent_approvals_session_rolled_back', array( $this, 'session_rolled_back' ), 10, 3 );
+		add_action( 'axle_agent_approvals_cleaned_up', array( $this, 'purge_old' ) );
 	}
 
 	/**

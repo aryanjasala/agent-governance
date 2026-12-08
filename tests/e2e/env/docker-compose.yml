@@ -1,7 +1,7 @@
 # WordPress for the end-to-end tests: npm run env:start / npm run env:stop.
 # It listens on http://localhost:8906, this plugin's own port (WP_PORT moves it).
 # The plugin is mounted read-only, so nothing in WordPress can change or delete the source.
-name: agent-governance-e2e
+name: axle-agent-approvals-e2e
 
 x-wp-env: &wp-env
   WORDPRESS_DB_HOST: db
@@ -15,7 +15,7 @@ x-wp-env: &wp-env
 
 x-mounts: &mounts
   - wp_data:/var/www/html
-  - ../../..:/var/www/html/wp-content/plugins/agent-governance:ro
+  - ../../..:/var/www/html/wp-content/plugins/axle-agent-approvals:ro
 
 services:
   db:

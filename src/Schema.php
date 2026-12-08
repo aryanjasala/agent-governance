@@ -2,10 +2,10 @@
 /**
  * Database tables, the approver capability and the clean-up schedule.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance;
+namespace AryanX\Axle\AgentApprovals;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,9 +19,9 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
 	public const DB_VERSION        = '2';
-	public const DB_VERSION_OPTION = 'agent_governance_db_version';
-	public const CAPABILITY        = 'agent_governance_approve';
-	public const CRON_HOOK         = 'agent_governance_cleanup';
+	public const DB_VERSION_OPTION = 'axle_agent_approvals_db_version';
+	public const CAPABILITY        = 'axle_agent_approvals_approve';
+	public const CRON_HOOK         = 'axle_agent_approvals_cleanup';
 
 	/**
 	 * The log table name.
@@ -30,7 +30,7 @@ final class Schema {
 	 */
 	public static function log_table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'agent_governance_log';
+		return $wpdb->prefix . 'axle_agent_approvals_log';
 	}
 
 	/**
@@ -40,7 +40,7 @@ final class Schema {
 	 */
 	public static function requests_table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'agent_governance_requests';
+		return $wpdb->prefix . 'axle_agent_approvals_requests';
 	}
 
 	/**
@@ -50,7 +50,7 @@ final class Schema {
 	 */
 	public static function posts_table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'agent_governance_posts';
+		return $wpdb->prefix . 'axle_agent_approvals_posts';
 	}
 
 	/**
@@ -107,7 +107,7 @@ final class Schema {
 		 *
 		 * @param bool $remove Default true.
 		 */
-		if ( ! apply_filters( 'agent_governance_remove_capability_on_deactivate', true ) ) {
+		if ( ! apply_filters( 'axle_agent_approvals_remove_capability_on_deactivate', true ) ) {
 			return;
 		}
 
@@ -119,7 +119,7 @@ final class Schema {
 		 *
 		 * @param string[] $roles Roles that had it.
 		 */
-		do_action( 'agent_governance_capability_removed', $roles );
+		do_action( 'axle_agent_approvals_capability_removed', $roles );
 	}
 
 	/**
@@ -139,6 +139,9 @@ final class Schema {
 	 * Creates the tables and grants the capability.
 	 */
 	public static function install(): void {
+		// Data from 1.0.0, published as Agent Governance, moves first, so its tables are kept.
+		Upgrade::run();
+
 		$from = (string) get_option( self::DB_VERSION_OPTION, '' );
 		self::create_tables();
 		if ( '' !== $from && version_compare( $from, '2', '<' ) ) {
@@ -164,7 +167,7 @@ final class Schema {
 		 *
 		 * @param string[] $roles Role names. Default administrator.
 		 */
-		$roles = (array) apply_filters( 'agent_governance_approver_roles', array( 'administrator' ) );
+		$roles = (array) apply_filters( 'axle_agent_approvals_approver_roles', array( 'administrator' ) );
 
 		return array_values( array_filter( array_map( 'strval', $roles ) ) );
 	}

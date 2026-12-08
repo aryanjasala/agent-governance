@@ -2,16 +2,16 @@
 /**
  * The Requests tab: the approval queue and one request.
  *
- * @package AryanX\Axle\AgentGovernance
+ * @package AryanX\Axle\AgentApprovals
  */
 
-namespace AryanX\Axle\AgentGovernance\Admin;
+namespace AryanX\Axle\AgentApprovals\Admin;
 
-use AryanX\Axle\AgentGovernance\Log;
-use AryanX\Axle\AgentGovernance\Notifier;
-use AryanX\Axle\AgentGovernance\Requests;
-use AryanX\Axle\AgentGovernance\Review;
-use AryanX\Axle\AgentGovernance\Suggestions;
+use AryanX\Axle\AgentApprovals\Log;
+use AryanX\Axle\AgentApprovals\Notifier;
+use AryanX\Axle\AgentApprovals\Requests;
+use AryanX\Axle\AgentApprovals\Review;
+use AryanX\Axle\AgentApprovals\Suggestions;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -50,7 +50,7 @@ final class RequestsView {
 	 * Renders the list, or one request.
 	 */
 	public function render(): void {
-		$id = Request::int( 'agent_governance_request' );
+		$id = Request::int( 'axle_agent_approvals_request' );
 		if ( $id ) {
 			$this->render_one( $id );
 			return;
@@ -63,26 +63,26 @@ final class RequestsView {
 	 * The list, filtered by status.
 	 */
 	private function render_list(): void {
-		$status = Request::key( 'agent_governance_status' );
+		$status = Request::key( 'axle_agent_approvals_status' );
 		$paged  = max( 1, Request::int( 'paged' ) );
 		$status = 'all' === $status || in_array( $status, Requests::STATUSES, true ) ? $status : Requests::PENDING;
 		$per    = Page::per_page();
 
 		$filters = array(
-			Requests::PENDING  => __( 'Waiting', 'agent-governance' ),
-			Requests::EXECUTED => __( 'Executed', 'agent-governance' ),
-			Requests::FAILED   => __( 'Failed', 'agent-governance' ),
-			Requests::REJECTED => __( 'Rejected', 'agent-governance' ),
-			Requests::EXPIRED  => __( 'Expired', 'agent-governance' ),
-			'all'              => __( 'All', 'agent-governance' ),
+			Requests::PENDING  => __( 'Waiting', 'axle-agent-approvals' ),
+			Requests::EXECUTED => __( 'Executed', 'axle-agent-approvals' ),
+			Requests::FAILED   => __( 'Failed', 'axle-agent-approvals' ),
+			Requests::REJECTED => __( 'Rejected', 'axle-agent-approvals' ),
+			Requests::EXPIRED  => __( 'Expired', 'axle-agent-approvals' ),
+			'all'              => __( 'All', 'axle-agent-approvals' ),
 		);
-		echo '<ul class="subsubsub agent-governance-status-filter">';
+		echo '<ul class="subsubsub axle-agent-approvals-status-filter">';
 		$last = array_key_last( $filters );
 		foreach ( $filters as $key => $label ) {
 			// As core's list tables: the bar inside the item, a space between items, so it reads "Waiting | Executed".
 			printf(
 				'<li><a href="%1$s"%2$s>%3$s</a>%4$s</li>' . "\n",
-				esc_url( Page::url( 'requests', array( 'agent_governance_status' => $key ) ) ),
+				esc_url( Page::url( 'requests', array( 'axle_agent_approvals_status' => $key ) ) ),
 				$key === $status ? ' class="current" aria-current="page"' : '',
 				esc_html( $label ),
 				$key === $last ? '' : ' |'
@@ -99,11 +99,11 @@ final class RequestsView {
 		);
 
 		$columns = array(
-			'request' => __( 'Request', 'agent-governance' ),
-			'agent'   => __( 'Agent', 'agent-governance' ),
-			'preview' => __( 'What it does', 'agent-governance' ),
-			'asked'   => __( 'Asked', 'agent-governance' ),
-			'status'  => __( 'Status', 'agent-governance' ),
+			'request' => __( 'Request', 'axle-agent-approvals' ),
+			'agent'   => __( 'Agent', 'axle-agent-approvals' ),
+			'preview' => __( 'What it does', 'axle-agent-approvals' ),
+			'asked'   => __( 'Asked', 'axle-agent-approvals' ),
+			'status'  => __( 'Status', 'axle-agent-approvals' ),
 		);
 
 		if ( Requests::PENDING === $status ) {
@@ -111,25 +111,25 @@ final class RequestsView {
 		}
 
 		if ( ! $found['rows'] ) {
-			echo '<div class="axle-empty agent-governance-empty"><p>' . esc_html( Requests::PENDING === $status ? __( 'No agent calls are waiting for approval. When a rule holds a call, it shows up here, and you can approve or reject it in one step. Rules decide which calls are held.', 'agent-governance' ) : __( 'No requests here. Pick another status above to see the rest.', 'agent-governance' ) ) . '</p>';
+			echo '<div class="axle-empty axle-agent-approvals-empty"><p>' . esc_html( Requests::PENDING === $status ? __( 'No agent calls are waiting for approval. When a rule holds a call, it shows up here, and you can approve or reject it in one step. Rules decide which calls are held.', 'axle-agent-approvals' ) : __( 'No requests here. Pick another status above to see the rest.', 'axle-agent-approvals' ) ) . '</p>';
 			if ( Requests::PENDING === $status && current_user_can( Page::settings_capability() ) ) {
-				printf( '<p><a class="button" href="%1$s">%2$s</a></p>', esc_url( Page::url( 'policies' ) ), esc_html__( 'Review the rules', 'agent-governance' ) );
+				printf( '<p><a class="button" href="%1$s">%2$s</a></p>', esc_url( Page::url( 'policies' ) ), esc_html__( 'Review the rules', 'axle-agent-approvals' ) );
 			}
 			echo '</div>';
 			return;
 		}
 
-		printf( '<div class="axle-scroll" tabindex="0" role="region" aria-label="%s">', esc_attr__( 'Agent requests', 'agent-governance' ) );
-		echo '<table class="widefat striped agent-governance-table agent-governance-stack agent-governance-requests"><thead><tr>';
+		printf( '<div class="axle-scroll" tabindex="0" role="region" aria-label="%s">', esc_attr__( 'Agent requests', 'axle-agent-approvals' ) );
+		echo '<table class="widefat striped axle-agent-approvals-table axle-agent-approvals-stack axle-agent-approvals-requests"><thead><tr>';
 		foreach ( $columns as $heading ) {
 			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
 		}
 		echo '</tr></thead><tbody>';
 
 		foreach ( $found['rows'] as $row ) {
-			$preview = json_decode( (string) $row['dry_run'], true );
+			$preview = Requests::preview( $row );
 			$status  = Requests::is_overdue( $row ) ? Requests::EXPIRED : (string) $row['status'];
-			$summary = Review::can( $row ) ? self::summary( is_array( $preview ) ? $preview : array() ) : __( 'You are not allowed to open what this call touches.', 'agent-governance' );
+			$summary = Review::can( $row ) ? self::summary( $preview ) : __( 'You are not allowed to open what this call touches.', 'axle-agent-approvals' );
 			printf(
 				'<tr data-request="%1$d"><td data-colname="%8$s"><a class="row-title" href="%2$s">#%1$d</a> %3$s</td><td data-colname="%9$s">%4$s</td><td data-colname="%10$s">%5$s</td><td data-colname="%11$s">%6$s</td><td data-colname="%12$s">%7$s</td></tr>',
 				(int) $row['id'],
@@ -159,64 +159,64 @@ final class RequestsView {
 	private function render_one( int $id ): void {
 		$row = $this->requests->get( $id );
 		if ( ! $row ) {
-			echo '<p>' . esc_html__( 'No request with that ID.', 'agent-governance' ) . '</p>';
+			echo '<p>' . esc_html__( 'No request with that ID.', 'axle-agent-approvals' ) . '</p>';
 			return;
 		}
 
 		$status  = Requests::is_overdue( $row ) ? Requests::EXPIRED : (string) $row['status'];
-		$preview = json_decode( (string) $row['dry_run'], true );
+		$preview = Requests::preview( $row );
 		$decider = $row['decided_by'] ? get_userdata( (int) $row['decided_by'] ) : false;
 		$user    = get_userdata( (int) $row['user_id'] );
 
-		printf( '<p><a href="%1$s">%2$s %3$s</a></p>', esc_url( Page::url( 'requests' ) ), esc_html( Display::back_arrow() ), esc_html__( 'All requests', 'agent-governance' ) );
-		printf( '<h2 class="agent-governance-request-title">%1$s %2$s</h2>', esc_html( sprintf( /* translators: %d: request ID. */ __( 'Request #%d', 'agent-governance' ), $id ) ), wp_kses( Display::badge( $status ), Display::allowed_html() ) );
+		printf( '<p><a href="%1$s">%2$s %3$s</a></p>', esc_url( Page::url( 'requests' ) ), esc_html( Display::back_arrow() ), esc_html__( 'All requests', 'axle-agent-approvals' ) );
+		printf( '<h2 class="axle-agent-approvals-request-title">%1$s %2$s</h2>', esc_html( sprintf( /* translators: %d: request ID. */ __( 'Request #%d', 'axle-agent-approvals' ), $id ) ), wp_kses( Display::badge( $status ), Display::allowed_html() ) );
 
-		echo '<div class="agent-governance-columns"><div class="agent-governance-main">';
+		echo '<div class="axle-agent-approvals-columns"><div class="axle-agent-approvals-main">';
 
 		$pending = Requests::PENDING === $status;
 		$may     = Review::can( $row );
 		if ( ! $may ) {
-			echo '<div class="notice notice-warning inline agent-governance-no-access"><p>' . esc_html__( 'This call touches something you are not allowed to open, so its preview, input and result are hidden and you cannot decide it. Ask an administrator, or someone who can edit it.', 'agent-governance' ) . '</p></div>';
+			echo '<div class="notice notice-warning inline axle-agent-approvals-no-access"><p>' . esc_html__( 'This call touches something you are not allowed to open, so its preview, input and result are hidden and you cannot decide it. Ask an administrator, or someone who can edit it.', 'axle-agent-approvals' ) . '</p></div>';
 		}
 		if ( $may ) {
-			echo '<div class="axle-card agent-governance-card agent-governance-preview"><h3 class="axle-card__title">' . esc_html( $pending ? __( 'What it would change', 'agent-governance' ) : __( 'What it was asked to change', 'agent-governance' ) ) . '</h3>';
-			$this->render_preview( is_array( $preview ) ? $preview : array(), $pending );
+			echo '<div class="axle-card axle-agent-approvals-card axle-agent-approvals-preview"><h3 class="axle-card__title">' . esc_html( $pending ? __( 'What it would change', 'axle-agent-approvals' ) : __( 'What it was asked to change', 'axle-agent-approvals' ) ) . '</h3>';
+			$this->render_preview( $preview, $pending );
 			echo '</div>';
 
 			// Folded on phones and wherever the preview already says what changes; open when there is no preview to read instead.
-			printf( '<details class="axle-card agent-governance-card agent-governance-input"%s><summary class="axle-card__title agent-governance-input__summary">%s</summary>', is_array( $preview ) && ! empty( $preview['supported'] ) ? '' : ' open', esc_html__( 'Input', 'agent-governance' ) );
-			echo '<p class="description">' . esc_html__( 'What the agent sent. Passwords, tokens and keys are hidden here.', 'agent-governance' ) . '</p>';
-			echo wp_kses( Display::json( \AryanX\Axle\AgentGovernance\Redactor::encode( json_decode( (string) $row['input'], true ), 'input' ) ), Display::allowed_html() );
+			printf( '<details class="axle-card axle-agent-approvals-card axle-agent-approvals-input"%s><summary class="axle-card__title axle-agent-approvals-input__summary">%s</summary>', ! empty( $preview['supported'] ) ? '' : ' open', esc_html__( 'Input', 'axle-agent-approvals' ) );
+			echo '<p class="description">' . esc_html__( 'What the agent sent. Passwords, tokens and keys are hidden here.', 'axle-agent-approvals' ) . '</p>';
+			echo wp_kses( Display::json( \AryanX\Axle\AgentApprovals\Redactor::encode( json_decode( (string) $row['input'], true ), 'input' ) ), Display::allowed_html() );
 			echo '</details>';
 
 			if ( null !== $row['result'] && '' !== (string) $row['result'] ) {
-				echo '<div class="axle-card agent-governance-card agent-governance-result"><h3 class="axle-card__title">' . esc_html__( 'Result', 'agent-governance' ) . '</h3>';
+				echo '<div class="axle-card axle-agent-approvals-card axle-agent-approvals-result"><h3 class="axle-card__title">' . esc_html__( 'Result', 'axle-agent-approvals' ) . '</h3>';
 				echo wp_kses( Display::json( (string) $row['result'] ), Display::allowed_html() );
 				echo '</div>';
 			}
 		}
 
-		echo '</div><div class="agent-governance-side">';
+		echo '</div><div class="axle-agent-approvals-side">';
 
-		echo '<div class="axle-card agent-governance-card agent-governance-facts-card"><dl class="axle-facts agent-governance-facts">';
+		echo '<div class="axle-card axle-agent-approvals-card axle-agent-approvals-facts-card"><dl class="axle-facts axle-agent-approvals-facts">';
 		$facts = array(
-			__( 'Agent', 'agent-governance' )        => esc_html( Log::identity_label( $row ) ),
-			__( 'Signed in as', 'agent-governance' ) => esc_html( $user ? $user->user_login : '#' . (int) $row['user_id'] ),
-			__( 'Through', 'agent-governance' )      => esc_html( Display::via( (string) $row['via'] ) ),
-			__( 'Call', 'agent-governance' )         => Display::call( $row ),
-			__( 'Kind', 'agent-governance' )         => esc_html( Display::kind( (string) $row['kind'] ) ),
-			__( 'Asked', 'agent-governance' )        => Display::time( (string) $row['created'] ),
+			__( 'Agent', 'axle-agent-approvals' )        => esc_html( Log::identity_label( $row ) ),
+			__( 'Signed in as', 'axle-agent-approvals' ) => esc_html( $user ? $user->user_login : '#' . (int) $row['user_id'] ),
+			__( 'Through', 'axle-agent-approvals' )      => esc_html( Display::via( (string) $row['via'] ) ),
+			__( 'Call', 'axle-agent-approvals' )         => Display::call( $row ),
+			__( 'Kind', 'axle-agent-approvals' )         => esc_html( Display::kind( (string) $row['kind'] ) ),
+			__( 'Asked', 'axle-agent-approvals' )        => Display::time( (string) $row['created'] ),
 		);
 		if ( Requests::PENDING === $status ) {
-			$facts[ __( 'Expires', 'agent-governance' ) ] = AxleUi::relative_time( Requests::expires_at( $row ) );
+			$facts[ __( 'Expires', 'axle-agent-approvals' ) ] = AxleUi::relative_time( Requests::expires_at( $row ) );
 		}
 		if ( $row['decided_at'] ) {
-			$facts[ __( 'Decided', 'agent-governance' ) ] = Display::time( (string) $row['decided_at'] ) . ( $decider ? ' ' . esc_html( sprintf( /* translators: %s: user name. */ __( 'by %s', 'agent-governance' ), $decider->display_name ) ) : '' );
+			$facts[ __( 'Decided', 'axle-agent-approvals' ) ] = Display::time( (string) $row['decided_at'] ) . ( $decider ? ' ' . esc_html( sprintf( /* translators: %s: user name. */ __( 'by %s', 'axle-agent-approvals' ), $decider->display_name ) ) : '' );
 		}
 		if ( '' !== (string) $row['reason'] ) {
-			$facts[ __( 'Reason', 'agent-governance' ) ] = esc_html( (string) $row['reason'] );
+			$facts[ __( 'Reason', 'axle-agent-approvals' ) ] = esc_html( (string) $row['reason'] );
 		}
-		$facts[ __( 'Session', 'agent-governance' ) ] = sprintf( '<a href="%1$s">%2$s</a>', esc_url( Page::url( 'sessions', array( 'agent_governance_session' => (string) $row['session'] ) ) ), esc_html__( 'All calls in this session', 'agent-governance' ) );
+		$facts[ __( 'Session', 'axle-agent-approvals' ) ] = sprintf( '<a href="%1$s">%2$s</a>', esc_url( Page::url( 'sessions', array( 'axle_agent_approvals_session' => (string) $row['session'] ) ) ), esc_html__( 'All calls in this session', 'axle-agent-approvals' ) );
 		foreach ( $facts as $label => $value ) {
 			printf( '<dt>%1$s</dt><dd>%2$s</dd>', esc_html( $label ), wp_kses( $value, Display::allowed_html() ) );
 		}
@@ -246,17 +246,17 @@ final class RequestsView {
 			);
 			$key    = (string) $suggestion['key'];
 
-			echo '<section class="axle-card agent-governance-suggestion" aria-labelledby="agent-governance-suggest-' . esc_attr( $key ) . '">';
+			echo '<section class="axle-card axle-agent-approvals-suggestion" aria-labelledby="axle-agent-approvals-suggest-' . esc_attr( $key ) . '">';
 			printf(
-				'<h2 class="axle-card__title" id="agent-governance-suggest-%1$s">%2$s</h2>',
+				'<h2 class="axle-card__title" id="axle-agent-approvals-suggest-%1$s">%2$s</h2>',
 				esc_attr( $key ),
-				esc_html__( 'Suggested rule', 'agent-governance' )
+				esc_html__( 'Suggested rule', 'axle-agent-approvals' )
 			);
 			printf(
 				'<p>%s</p>',
 				sprintf(
 					/* translators: 1: the call as a pattern, 2: number of approvals, 3: agent name. */
-					esc_html( _n( 'You approved %1$s %2$d time for %3$s and never rejected it. Always allow it for this agent?', 'You approved %1$s %2$d times for %3$s and never rejected it. Always allow it for this agent?', (int) $suggestion['approved'], 'agent-governance' ) ),
+					esc_html( _n( 'You approved %1$s %2$d time for %3$s and never rejected it. Always allow it for this agent?', 'You approved %1$s %2$d times for %3$s and never rejected it. Always allow it for this agent?', (int) $suggestion['approved'], 'axle-agent-approvals' ) ),
 					'<code dir="ltr">' . esc_html( (string) $suggestion['pattern'] ) . '</code>',
 					(int) $suggestion['approved'],
 					esc_html( (string) $suggestion['agent'] )
@@ -267,33 +267,33 @@ final class RequestsView {
 			if ( $days > 0 ) {
 				$text = sprintf(
 					/* translators: 1: calls that would run at once, 2: days of history. */
-					_n( 'Over the last %2$d days, this rule would have let %1$d held call run at once.', 'Over the last %2$d days, this rule would have let %1$d held calls run at once.', (int) $result['freed'], 'agent-governance' ),
+					_n( 'Over the last %2$d days, this rule would have let %1$d held call run at once.', 'Over the last %2$d days, this rule would have let %1$d held calls run at once.', (int) $result['freed'], 'axle-agent-approvals' ),
 					(int) $result['freed'],
 					$days
 				);
 				$text .= ' ' . ( (int) $result['other']
 					? sprintf(
 						/* translators: %d: number of calls. */
-						_n( 'It would also change %d other call.', 'It would also change %d other calls.', (int) $result['other'], 'agent-governance' ),
+						_n( 'It would also change %d other call.', 'It would also change %d other calls.', (int) $result['other'], 'axle-agent-approvals' ),
 						(int) $result['other']
 					)
-					: __( 'Nothing else would change.', 'agent-governance' ) );
-				echo '<p class="agent-governance-suggestion-result">' . esc_html( $text ) . '</p>';
+					: __( 'Nothing else would change.', 'axle-agent-approvals' ) );
+				echo '<p class="axle-agent-approvals-suggestion-result">' . esc_html( $text ) . '</p>';
 			}
 
 			echo '<div class="axle-actions">';
 			$forms = array(
-				'agent_governance_accept_suggestion'  => array( 'button', __( 'Always allow it', 'agent-governance' ) ),
-				'agent_governance_dismiss_suggestion' => array( 'button-link', __( 'Not now', 'agent-governance' ) ),
+				'axle_agent_approvals_accept_suggestion'  => array( 'button', __( 'Always allow it', 'axle-agent-approvals' ) ),
+				'axle_agent_approvals_dismiss_suggestion' => array( 'button-link', __( 'Not now', 'axle-agent-approvals' ) ),
 			);
 			foreach ( $forms as $form_action => $button ) {
 				printf(
-					'<form method="post" action="%1$s"><input type="hidden" name="action" value="%2$s"><input type="hidden" name="agent_governance_suggestion" value="%3$s">',
+					'<form method="post" action="%1$s"><input type="hidden" name="action" value="%2$s"><input type="hidden" name="axle_agent_approvals_suggestion" value="%3$s">',
 					esc_url( admin_url( 'admin-post.php' ) ),
 					esc_attr( $form_action ),
 					esc_attr( $key )
 				);
-				wp_nonce_field( 'agent_governance_suggestion_' . $key );
+				wp_nonce_field( 'axle_agent_approvals_suggestion_' . $key );
 				printf( '<button type="submit" class="%1$s">%2$s</button></form>', esc_attr( $button[0] ), esc_html( $button[1] ) );
 			}
 			echo '</div></section>';
@@ -309,7 +309,7 @@ final class RequestsView {
 	 */
 	public static function summary( array $preview ): string {
 		$summary = (string) ( $preview['summary'] ?? '' );
-		$advice  = ' ' . __( 'Check the input below before you approve it.', 'agent-governance' );
+		$advice  = ' ' . __( 'Check the input below before you approve it.', 'axle-agent-approvals' );
 
 		return substr( $summary, -strlen( $advice ) ) === $advice ? substr( $summary, 0, -strlen( $advice ) ) : $summary;
 	}
@@ -322,17 +322,17 @@ final class RequestsView {
 	 */
 	private function render_preview( array $preview, bool $pending = true ): void {
 		if ( ! empty( $preview['_truncated'] ) ) {
-			echo '<p>' . esc_html__( 'The preview was too big to store.', 'agent-governance' ) . '</p>';
+			echo '<p>' . esc_html__( 'The preview was too big to store.', 'axle-agent-approvals' ) . '</p>';
 			return;
 		}
 
-		printf( '<p class="agent-governance-summary%1$s">%2$s</p>', empty( $preview['supported'] ) ? ' agent-governance-summary--none' : '', esc_html( self::summary( $preview ) ) );
+		printf( '<p class="axle-agent-approvals-summary%1$s">%2$s</p>', empty( $preview['supported'] ) ? ' axle-agent-approvals-summary--none' : '', esc_html( self::summary( $preview ) ) );
 		if ( empty( $preview['supported'] ) && $pending ) {
-			echo '<p class="description agent-governance-check-input">' . esc_html__( 'Check the input below before you approve it.', 'agent-governance' ) . '</p>';
+			echo '<p class="description axle-agent-approvals-check-input">' . esc_html__( 'Check the input below before you approve it.', 'axle-agent-approvals' ) . '</p>';
 		}
 
 		if ( ! empty( $preview['object']['url'] ) ) {
-			printf( '<p><a href="%1$s">%2$s</a></p>', esc_url( (string) $preview['object']['url'] ), esc_html( sprintf( /* translators: %s: item name. */ __( 'Open "%s"', 'agent-governance' ), (string) $preview['object']['label'] ) ) );
+			printf( '<p><a href="%1$s">%2$s</a></p>', esc_url( (string) $preview['object']['url'] ), esc_html( sprintf( /* translators: %s: item name. */ __( 'Open "%s"', 'axle-agent-approvals' ), (string) $preview['object']['label'] ) ) );
 		}
 
 		$changes = isset( $preview['changes'] ) && is_array( $preview['changes'] ) ? $preview['changes'] : array();
@@ -341,17 +341,17 @@ final class RequestsView {
 		}
 
 		// One block per field, each side labelled: reads the same on a phone as on a wide screen.
-		printf( '<div class="agent-governance-diff" role="group" aria-label="%s">', esc_attr__( 'Fields this call would change', 'agent-governance' ) );
+		printf( '<div class="axle-agent-approvals-diff" role="group" aria-label="%s">', esc_attr__( 'Fields this call would change', 'axle-agent-approvals' ) );
 		foreach ( $changes as $change ) {
 			$before = (string) ( $change['before'] ?? '' );
 			$after  = (string) ( $change['after'] ?? '' );
 			printf(
-				'<div class="agent-governance-field"><h4 class="agent-governance-field__name">%1$s</h4><div class="axle-diff axle-diff--labelled agent-governance-field__diff" dir="auto"><del data-label="%4$s">%2$s</del><ins data-label="%5$s">%3$s</ins></div></div>',
+				'<div class="axle-agent-approvals-field"><h4 class="axle-agent-approvals-field__name">%1$s</h4><div class="axle-diff axle-diff--labelled axle-agent-approvals-field__diff" dir="auto"><del data-label="%4$s">%2$s</del><ins data-label="%5$s">%3$s</ins></div></div>',
 				esc_html( (string) $change['field'] ),
-				'' === $before ? '<em>' . esc_html__( 'empty', 'agent-governance' ) . '</em>' : esc_html( $before ),
-				'' === $after ? '<em>' . esc_html__( 'empty', 'agent-governance' ) . '</em>' : esc_html( $after ),
-				esc_attr__( 'Before', 'agent-governance' ),
-				esc_attr__( 'After', 'agent-governance' )
+				'' === $before ? '<em>' . esc_html__( 'empty', 'axle-agent-approvals' ) . '</em>' : esc_html( $before ),
+				'' === $after ? '<em>' . esc_html__( 'empty', 'axle-agent-approvals' ) . '</em>' : esc_html( $after ),
+				esc_attr__( 'Before', 'axle-agent-approvals' ),
+				esc_attr__( 'After', 'axle-agent-approvals' )
 			);
 		}
 		echo '</div>';
@@ -363,32 +363,32 @@ final class RequestsView {
 	 * @param int $id Request ID.
 	 */
 	private function render_decision( int $id ): void {
-		echo '<div class="axle-card agent-governance-card agent-governance-decide"><h3 class="axle-card__title">' . esc_html__( 'Decide', 'agent-governance' ) . '</h3>';
-		echo '<p class="description">' . esc_html__( 'Approving runs the call now, as the user the agent signed in as.', 'agent-governance' ) . '</p>';
+		echo '<div class="axle-card axle-agent-approvals-card axle-agent-approvals-decide"><h3 class="axle-card__title">' . esc_html__( 'Decide', 'axle-agent-approvals' ) . '</h3>';
+		echo '<p class="description">' . esc_html__( 'Approving runs the call now, as the user the agent signed in as.', 'axle-agent-approvals' ) . '</p>';
 
 		printf(
-			'<form method="post" action="%1$s"><input type="hidden" name="action" value="agent_governance_decide"><input type="hidden" name="agent_governance_request" value="%2$d"><input type="hidden" name="agent_governance_decision" value="approve">',
+			'<form method="post" action="%1$s"><input type="hidden" name="action" value="axle_agent_approvals_decide"><input type="hidden" name="axle_agent_approvals_request" value="%2$d"><input type="hidden" name="axle_agent_approvals_decision" value="approve">',
 			esc_url( admin_url( 'admin-post.php' ) ),
 			(int) $id
 		);
-		wp_nonce_field( 'agent_governance_decide_' . $id );
+		wp_nonce_field( 'axle_agent_approvals_decide_' . $id );
 		printf(
-			'<p><button type="submit" class="button button-primary agent-governance-approve" data-agent-governance-confirm="%1$s" data-agent-governance-action="approve">%2$s</button></p></form>',
-			esc_attr__( 'Approving runs this call now, as the user the agent signed in as. It cannot be undone from here.', 'agent-governance' ),
-			esc_html__( 'Approve and run', 'agent-governance' )
+			'<p><button type="submit" class="button button-primary axle-agent-approvals-approve" data-axle-agent-approvals-confirm="%1$s" data-axle-agent-approvals-action="approve">%2$s</button></p></form>',
+			esc_attr__( 'Approving runs this call now, as the user the agent signed in as. It cannot be undone from here.', 'axle-agent-approvals' ),
+			esc_html__( 'Approve and run', 'axle-agent-approvals' )
 		);
 
 		printf(
-			'<form method="post" action="%1$s" class="agent-governance-reject"><input type="hidden" name="action" value="agent_governance_decide"><input type="hidden" name="agent_governance_request" value="%2$d"><input type="hidden" name="agent_governance_decision" value="reject">',
+			'<form method="post" action="%1$s" class="axle-agent-approvals-reject"><input type="hidden" name="action" value="axle_agent_approvals_decide"><input type="hidden" name="axle_agent_approvals_request" value="%2$d"><input type="hidden" name="axle_agent_approvals_decision" value="reject">',
 			esc_url( admin_url( 'admin-post.php' ) ),
 			(int) $id
 		);
-		wp_nonce_field( 'agent_governance_decide_' . $id );
+		wp_nonce_field( 'axle_agent_approvals_decide_' . $id );
 		printf(
-			'<p><label for="agent-governance-reason">%1$s</label><textarea id="agent-governance-reason" name="agent_governance_reason" rows="3" class="large-text"></textarea></p><p><button type="submit" class="button axle-button--danger agent-governance-reject-button" data-agent-governance-confirm="%2$s" data-agent-governance-action="reject">%3$s</button></p></form>',
-			esc_html__( 'Reason, shown to the agent', 'agent-governance' ),
-			esc_attr__( 'Rejecting tells the agent your reason. A rejected call cannot be approved later.', 'agent-governance' ),
-			esc_html__( 'Reject this call', 'agent-governance' )
+			'<p><label for="axle-agent-approvals-reason">%1$s</label><textarea id="axle-agent-approvals-reason" name="axle_agent_approvals_reason" rows="3" class="large-text"></textarea></p><p><button type="submit" class="button axle-button--danger axle-agent-approvals-reject-button" data-axle-agent-approvals-confirm="%2$s" data-axle-agent-approvals-action="reject">%3$s</button></p></form>',
+			esc_html__( 'Reason, shown to the agent', 'axle-agent-approvals' ),
+			esc_attr__( 'Rejecting tells the agent your reason. A rejected call cannot be approved later.', 'axle-agent-approvals' ),
+			esc_html__( 'Reject this call', 'axle-agent-approvals' )
 		);
 
 		echo '</div>';
@@ -409,12 +409,12 @@ final class RequestsView {
 
 		echo '<div class="tablenav bottom"><div class="tablenav-pages">';
 		/* translators: 1: current page, 2: number of pages. */
-		echo '<span class="displaying-num">' . esc_html( sprintf( __( 'Page %1$d of %2$d', 'agent-governance' ), $paged, $pages ) ) . '</span> ';
+		echo '<span class="displaying-num">' . esc_html( sprintf( __( 'Page %1$d of %2$d', 'axle-agent-approvals' ), $paged, $pages ) ) . '</span> ';
 		if ( $paged > 1 ) {
-			printf( '<a class="button" href="%1$s">%2$s</a> ', esc_url( add_query_arg( 'paged', $paged - 1 ) ), esc_html__( 'Newer', 'agent-governance' ) );
+			printf( '<a class="button" href="%1$s">%2$s</a> ', esc_url( add_query_arg( 'paged', $paged - 1 ) ), esc_html__( 'Newer', 'axle-agent-approvals' ) );
 		}
 		if ( $paged < $pages ) {
-			printf( '<a class="button" href="%1$s">%2$s</a>', esc_url( add_query_arg( 'paged', $paged + 1 ) ), esc_html__( 'Older', 'agent-governance' ) );
+			printf( '<a class="button" href="%1$s">%2$s</a>', esc_url( add_query_arg( 'paged', $paged + 1 ) ), esc_html__( 'Older', 'axle-agent-approvals' ) );
 		}
 		echo '</div></div>';
 	}
