@@ -16,7 +16,7 @@
   <a href="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/plugin-check.yml"><img src="https://github.com/aryanjasala/axle-agent-approvals/actions/workflows/plugin-check.yml/badge.svg" alt="Plugin Check"></a>
 </p>
 
-<p align="center">Hold risky AI agent actions until a person approves them, see exactly what they would change, and roll back an agent's session.</p>
+<p align="center">Hold risky AI agent actions until a person approves them, see what they would change, and roll back an agent's session.</p>
 
 <p align="center">
   <img src=".github/media/demo.gif" alt="An agent's page edit held for approval: the waiting count, the before and after preview, Approve and run, and the activity log" width="880">
@@ -24,7 +24,7 @@
 
 ---
 
-AI agents now work on WordPress through the Abilities API, the MCP adapter and application passwords. You can already limit which abilities an agent may call. What is missing is a person in the loop. Axle Agent Approvals holds risky agent calls until someone approves them, shows exactly what each one would change, logs every call, and rolls back what an agent did in a session.
+AI agents now work on WordPress through the Abilities API, the MCP adapter and application passwords. You can already limit which abilities an agent may call. Axle Agent Approvals adds a person in the loop: it holds risky agent calls until someone approves them, shows what each one would change, logs every call, and rolls back what an agent did in a session.
 
 It governs agents and adds no way in: no abilities and no REST routes of its own. Approving, rejecting, rolling back and changing policies happen in wp-admin, by a signed-in person with the capability, or with WP-CLI on the server.
 
@@ -33,24 +33,24 @@ It governs agents and adds no way in: no abilities and no REST routes of its own
 
 ## Features
 
-- **Knows which calls are agents**: the MCP adapter (HTTP and `wp mcp-adapter serve`) and REST requests signed in with an application password, the Abilities REST API included. Each application password is its own agent. A person in wp-admin is never held, even when a screen runs abilities
-- **Approval queue**: risky calls get HTTP 202 and a request ID, and wait. If a person approves one, it runs then. Approvers find them under **Tools > AI Agents**
-- **Dry-run preview**: each field before and after, for posts, pages, terms, users, settings and plugins. Abilities add their own through a filter, and the rest show what the ability says it does
+- Knows which calls are agents: the MCP adapter (HTTP and `wp mcp-adapter serve`) and REST requests signed in with an application password, the Abilities REST API included. Each application password is its own agent. A person in wp-admin is never held, even when a screen runs abilities
+- Approval queue: risky calls get HTTP 202 and a request ID, and wait. If a person approves one, it runs then. Approvers find them under **Tools > AI Agents**
+- Dry-run preview: each field before and after, for posts, pages, terms, users, settings and plugins. Abilities add their own through a filter, and the rest show what the ability says it does
 - **Approve and run** as the user the agent signed in as, or **reject** with a reason the agent sees. Unanswered requests expire after a day. An agent can never approve or reject a request, and a REST call that would switch Axle Agent Approvals off always waits for a person
-- **Policies** per agent, user, role or for every agent, with `*` patterns on abilities and REST routes: allow, deny or hold for approval
-- **Rate limit** per agent with a `Retry-After` header, and a **Pause** button that refuses every agent write while reads keep working
-- **Audit log** of every call with the input (secrets removed), outcome and timing, grouped into **sessions**. Calls another plugin refused, such as Site Read-Only Mode during a freeze, are in it too
-- **Roll back a session**: edited posts go back to the revision saved before the agent touched them, created posts go to the trash, after a preview
-- **Agent changes, in the editor**: open a post an agent changed and the sidebar says "Content assistant changed this 2 hours ago", shows what changed field by field, and offers **Undo this change** for this post only, not the whole session. It warns first when a person saved the post since, and keeps the version it replaces in the revisions. An approver sees a request held on the post with **Approve** and **Reject** right there. Nothing is shown for a post the person cannot edit
-- **Credentials are checked when it counts**: an approved call runs as the agent's user, so a request made with an application password that was revoked since is refused and ends. When a person reports a sign-in that was not theirs, or signs out everywhere, in Axle Sessions, the requests their application passwords still hold expire
-- **Try a policy on past calls**: replay the last 30 days of the log against the policy you are editing, and see per agent what would be allowed, held, refused or rate limited, and what changes from today. The replay uses the same decision code as live calls, and nothing is saved
-- **Suggested rules**: when you approve the same kind of call from an agent five times and never reject it, the queue offers an allow rule with the replay result. You accept it, and can undo it
-- **Approvers only see what they could open**: a preview, input or result is hidden, and deciding is refused, when the approver could not edit the post, term or user the call touches
-- **Signed evidence**: download a session as a JSON file with its calls, decisions, approvers and timings, signed by the site, and check it later with WP-CLI
-- **Approvals where people are**: an email and a webhook message (JSON or Slack format) for each waiting request, with what it would change and a link. A burst is grouped into one message, a reminder goes out before a request expires, and each person sets their own email, reminder and toolbar count. Nobody can approve from a link: wp-admin asks you to sign in and confirm
-- **Toolbar, menu and tab title** show how many requests wait for the signed-in person to decide: only requests on things they could open, so one approver never reads a number, or a title, that belongs to another. The tab title follows the queue without a reload, and the admin bar item stays on phones as an icon
-- **Never without an approver**: if a role clean-up takes the approver capability off every role, administrators still approve, and a notice on the plugin's screen gives it back in one click
-- **Privacy** export and erase, **WP-CLI** for everything, and a **Site Health** check
+- Policies per agent, user, role or for every agent, with `*` patterns on abilities and REST routes: allow, deny or hold for approval
+- Rate limit per agent with a `Retry-After` header, and a **Pause** button that refuses every agent write while reads keep working
+- Audit log of every call with the input (secrets removed), outcome and timing, grouped into sessions. Calls another plugin refused, such as Axle Read-Only Mode during a freeze, are in it too
+- Roll back a session: edited posts go back to the revision saved before the agent touched them, created posts go to the trash, after a preview
+- Agent changes in the editor: open a post an agent changed and the sidebar says "Content assistant changed this 2 hours ago", shows what changed field by field, and offers **Undo this change** for this post only, not the whole session. It warns first when a person saved the post since, and keeps the version it replaces in the revisions. An approver sees a request held on the post with **Approve** and **Reject** right there. Nothing is shown for a post the person cannot edit
+- Revoked credentials: an approved call runs as the agent's user, so a request made with an application password that was revoked since is refused and ends. When a person reports a sign-in that was not theirs, or signs out everywhere, in Axle Sessions, the requests their application passwords still hold expire
+- Try a policy on past calls: replay the last 30 days of the log against the policy you are editing, and see per agent what would be allowed, held, refused or rate limited, and what changes from today. The replay uses the same decision code as live calls, and nothing is saved
+- Suggested rules: when you approve the same kind of call from an agent five times and never reject it, the queue offers an allow rule with the replay result. You accept it, and can undo it
+- Approvers only see what they could open: a preview, input or result is hidden, and deciding is refused, when the approver could not edit the post, term or user the call touches
+- Signed evidence: download a session as a JSON file with its calls, decisions, approvers and timings, signed by the site, and check it later with WP-CLI
+- Notifications: an email and a webhook message (JSON or Slack format) for each waiting request, with what it would change and a link. A burst is grouped into one message, a reminder goes out before a request expires, and each person sets their own email, reminder and toolbar count. Nobody can approve from a link: wp-admin asks you to sign in and confirm
+- The toolbar, menu and tab title show how many requests wait for the signed-in person to decide: only requests on things they could open, so one approver never reads a number, or a title, that belongs to another. The tab title follows the queue without a reload, and the admin bar item stays on phones as an icon
+- Never without an approver: if a role clean-up takes the approver capability off every role, administrators still approve, and a notice on the plugin's screen gives it back in one click
+- Privacy export and erase, WP-CLI for everything, and a Site Health check
 
 ## Install
 
