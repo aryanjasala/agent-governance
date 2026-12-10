@@ -4,10 +4,14 @@
  *   (lower case, so it reads well mid-sentence). date: a Date, a Unix timestamp
  *   in seconds or milliseconds, or an ISO string; a string without a zone is read as UTC.
  * window.axleUi.speak( text ): announces a live result to screen readers.
+ * window.axleUi.breakCode( root ): lets long .axle-code values (paths, addresses,
+ *   hook names) wrap between their parts, after / . ? & = - _ . Runs on load;
+ *   call it again for .axle-code added later.
  * Generated from _dev/repo-template. Do not edit it in a plugin.
  */
 ( function () {
-	if ( window.axleUi ) {
+	// An older copy from another Axle plugin may have loaded first, without breakCode.
+	if ( window.axleUi && window.axleUi.breakCode ) {
 		return;
 	}
 
@@ -68,5 +72,60 @@
 		}
 	}
 
-	window.axleUi = { relativeTime: relativeTime, speak: speak };
+	var SEPARATORS = '/.?&=-_';
+
+	function isSeparator( character ) {
+		return -1 !== SEPARATORS.indexOf( character );
+	}
+
+	// Adds <wbr> after each separator that is followed by more of the value. It adds no
+	// text, so copying the value gives the same characters.
+	function breakText( node ) {
+		var text = node.nodeValue;
+		var fragment = document.createDocumentFragment();
+		var start = 0;
+
+		for ( var i = 1; i < text.length - 1; i++ ) {
+			if ( isSeparator( text.charAt( i ) ) && ! isSeparator( text.charAt( i + 1 ) ) && ! /\s/.test( text.charAt( i + 1 ) ) ) {
+				fragment.appendChild( document.createTextNode( text.slice( start, i + 1 ) ) );
+				fragment.appendChild( document.createElement( 'wbr' ) );
+				start = i + 1;
+			}
+		}
+
+		if ( 0 === start ) {
+			return;
+		}
+
+		fragment.appendChild( document.createTextNode( text.slice( start ) ) );
+		node.parentNode.replaceChild( fragment, node );
+	}
+
+	function breakCode( root ) {
+		var scope = root && root.querySelectorAll ? root : document;
+
+		Array.prototype.forEach.call( scope.querySelectorAll( '.axle-code' ), function ( code ) {
+			if ( code.hasAttribute( 'data-axle-breaks' ) ) {
+				return;
+			}
+			code.setAttribute( 'data-axle-breaks', '' );
+
+			var walker = document.createTreeWalker( code, window.NodeFilter.SHOW_TEXT );
+			var nodes = [];
+			while ( walker.nextNode() ) {
+				nodes.push( walker.currentNode );
+			}
+			nodes.forEach( breakText );
+		} );
+	}
+
+	window.axleUi = Object.assign( window.axleUi || {}, { relativeTime: relativeTime, speak: speak, breakCode: breakCode } );
+
+	if ( 'loading' === document.readyState ) {
+		document.addEventListener( 'DOMContentLoaded', function () {
+			breakCode();
+		} );
+	} else {
+		breakCode();
+	}
 }() );
