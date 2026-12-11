@@ -15,8 +15,8 @@
 		return;
 	}
 
-	var l10n = window.axleUiL10n || { justNow: 'just now' };
-	var units = [
+	const l10n = window.axleUiL10n || { justNow: 'just now' };
+	const units = [
 		[ 'year', 31536000 ],
 		[ 'month', 2592000 ],
 		[ 'week', 604800 ],
@@ -32,7 +32,7 @@
 		if ( 'number' === typeof date ) {
 			return date < 1e12 ? date * 1000 : date;
 		}
-		var text = String( date || '' );
+		let text = String( date || '' );
 		if ( /^\d+$/.test( text ) ) {
 			return toTime( Number( text ) );
 		}
@@ -43,22 +43,22 @@
 	}
 
 	function relativeTime( date ) {
-		var time = toTime( date );
+		const time = toTime( date );
 		if ( isNaN( time ) ) {
 			return '';
 		}
-		var diff = ( time - Date.now() ) / 1000;
-		var abs = Math.abs( diff );
+		const diff = ( time - Date.now() ) / 1000;
+		const abs = Math.abs( diff );
 		if ( abs < 60 ) {
 			return l10n.justNow;
 		}
-		for ( var i = 0; i < units.length; i++ ) {
+		for ( let i = 0; i < units.length; i++ ) {
 			if ( abs >= units[ i ][ 1 ] ) {
-				var value = Math.round( diff / units[ i ][ 1 ] );
+				const value = Math.round( diff / units[ i ][ 1 ] );
 				try {
 					return new Intl.RelativeTimeFormat( document.documentElement.lang || undefined, { numeric: 'always' } ).format( value, units[ i ][ 0 ] );
-				} catch ( error ) {
-					var count = Math.abs( value ) + ' ' + units[ i ][ 0 ] + ( 1 === Math.abs( value ) ? '' : 's' );
+				} catch {
+					const count = Math.abs( value ) + ' ' + units[ i ][ 0 ] + ( 1 === Math.abs( value ) ? '' : 's' );
 					return value < 0 ? count + ' ago' : 'in ' + count;
 				}
 			}
@@ -72,7 +72,7 @@
 		}
 	}
 
-	var SEPARATORS = '/.?&=-_';
+	const SEPARATORS = '/.?&=-_';
 
 	function isSeparator( character ) {
 		return -1 !== SEPARATORS.indexOf( character );
@@ -81,11 +81,11 @@
 	// Adds <wbr> after each separator that is followed by more of the value. It adds no
 	// text, so copying the value gives the same characters.
 	function breakText( node ) {
-		var text = node.nodeValue;
-		var fragment = document.createDocumentFragment();
-		var start = 0;
+		const text = node.nodeValue;
+		const fragment = document.createDocumentFragment();
+		let start = 0;
 
-		for ( var i = 1; i < text.length - 1; i++ ) {
+		for ( let i = 1; i < text.length - 1; i++ ) {
 			if ( isSeparator( text.charAt( i ) ) && ! isSeparator( text.charAt( i + 1 ) ) && ! /\s/.test( text.charAt( i + 1 ) ) ) {
 				fragment.appendChild( document.createTextNode( text.slice( start, i + 1 ) ) );
 				fragment.appendChild( document.createElement( 'wbr' ) );
@@ -102,7 +102,7 @@
 	}
 
 	function breakCode( root ) {
-		var scope = root && root.querySelectorAll ? root : document;
+		const scope = root && root.querySelectorAll ? root : document;
 
 		Array.prototype.forEach.call( scope.querySelectorAll( '.axle-code' ), function ( code ) {
 			if ( code.hasAttribute( 'data-axle-breaks' ) ) {
@@ -110,8 +110,8 @@
 			}
 			code.setAttribute( 'data-axle-breaks', '' );
 
-			var walker = document.createTreeWalker( code, window.NodeFilter.SHOW_TEXT );
-			var nodes = [];
+			const walker = document.createTreeWalker( code, window.NodeFilter.SHOW_TEXT );
+			const nodes = [];
 			while ( walker.nextNode() ) {
 				nodes.push( walker.currentNode );
 			}
@@ -119,7 +119,7 @@
 		} );
 	}
 
-	window.axleUi = Object.assign( window.axleUi || {}, { relativeTime: relativeTime, speak: speak, breakCode: breakCode } );
+	window.axleUi = Object.assign( window.axleUi || {}, { relativeTime, speak, breakCode } );
 
 	if ( 'loading' === document.readyState ) {
 		document.addEventListener( 'DOMContentLoaded', function () {
